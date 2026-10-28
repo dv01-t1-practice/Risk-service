@@ -25,7 +25,7 @@ public class CalculatedRiskMetric {
     private HypotheticalTrade hypotheticalTrade;
 
     @NotNull
-    private UUID instrumentSnapshotId;
+    private String instrumentName;
 
     @NotNull
     private BigDecimal currentFairValueRubles;

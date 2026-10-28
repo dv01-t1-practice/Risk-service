@@ -15,7 +15,7 @@ quarkus:
     schema-management:
       strategy: validate
   redis:
-    hosts: ${REDIS_URL:redis://redis:6379}
+    hosts: ${REDIS_URL:redis://redis:6380}
     password: ${REDIS_PASSWORD:secret}
   log:
     category:
@@ -29,10 +29,11 @@ kafka:
 mp:
   messaging:
     outgoing:
-      calculate-requests:
+      parsing-requests:
         connector: smallrye-kafka
-        topic: calculate-requests
+        topic: parsing-requests
     incoming:
-      calculate-results:
+      parsing-results:
         connector: smallrye-kafka
-        topic: calculate-results
+        topic: parsing-results
+        failure-strategy: ignore

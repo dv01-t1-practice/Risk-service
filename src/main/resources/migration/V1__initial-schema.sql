@@ -25,7 +25,7 @@ CREATE TABLE hypothetical_trades(
 CREATE TABLE calculated_risk_metrics(
     id                        UUID      PRIMARY KEY,
     hypothetical_trade_id     UUID      NOT NULL REFERENCES hypothetical_trades(id),
-    instrument_snapshot_id    UUID      NOT NULL,
+    instrument_name           VARCHAR   NOT NULL,
     current_fair_value_rubles NUMERIC   NOT NULL,
     fix_rate_to_rubles        NUMERIC   NOT NULL,
     fix_rate_as_of            TIMESTAMP NOT NULL,

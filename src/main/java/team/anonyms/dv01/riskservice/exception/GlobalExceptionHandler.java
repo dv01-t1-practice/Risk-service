@@ -10,6 +10,7 @@ import team.anonyms.dv01.riskservice.dto.controller.ErrorMessage;
 @Slf4j
 @SuppressWarnings(value = {"unused"})
 public class GlobalExceptionHandler {
+    @ServerExceptionMapper(EntityNotFoundException.class)
     public RestResponse<ErrorMessage> handleEntityNotFoundException(EntityNotFoundException e) {
         log.atError()
                 .setMessage(e.getMessage())
