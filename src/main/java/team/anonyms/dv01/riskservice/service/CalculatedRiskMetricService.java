@@ -1,57 +1,68 @@
 package team.anonyms.dv01.riskservice.service;
 
-import com.fasterxml.jackson.databind.json.JsonMapper;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import team.anonyms.dv01.riskservice.dto.service.instrumentdetails.BondDetails;
 import team.anonyms.dv01.riskservice.dto.service.kafka.ParsingResult;
+import team.anonyms.dv01.riskservice.entity.CalculatedRiskMetric;
+import team.anonyms.dv01.riskservice.entity.HypotheticalTrade;
 import team.anonyms.dv01.riskservice.repository.CalculatedRiskMetricRepository;
+import team.anonyms.dv01.riskservice.repository.HypotheticalTradeRepository;
+import team.anonyms.dv01.riskservice.repository.ScenarioRepository;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 
 @RequiredArgsConstructor
 @ApplicationScoped
 public class CalculatedRiskMetricService {
+    private final ScenarioRepository scenarioRepository;
+    private final HypotheticalTradeRepository hypotheticalTradeRepository;
     private final CalculatedRiskMetricRepository calculatedRiskMetricRepository;
-    private final JsonMapper jsonMapper;
-
-    private record BondData(
-            String isin,
-            String instrumentType,
-            String name,
-            BigDecimal nominalPrice,
-            BigDecimal cleanPrice,
-            String couponType,
-            String paymentPeriod,
-            BigDecimal couponIncomePerPeriod,
-            BigDecimal modifiedDuration,
-            BigDecimal convexity
-    ) {}
+    private final ObjectMapper objectMapper;
 
     public void calculateRiskMetric(ParsingResult parsingResult) {
         switch (parsingResult.instrumentType()) {
-            case "BOND" -> {
-                BondDetails bondDetails = jsonMapper.convertValue(parsingResult.instrumentDetails(), BondDetails.class);
-
-                calculateRiskMetricForBond(
-                        new BondData(
-                                parsingResult.isin(),
-                                parsingResult.instrumentType(),
-                                parsingResult.name(),
-                                parsingResult.nominalPrice(),
-                                parsingResult.cleanPrice(),
-                                bondDetails.couponType(),
-                                bondDetails.paymentPeriod(),
-                                bondDetails.couponIncomePerPeriod(),
-                                bondDetails.modifiedDuration(),
-                                bondDetails.convexity()
-                        )
-                );
-            }
+            case "BOND" -> calculateRiskMetricForBond(parsingResult);
         }
     }
 
-    private void calculateRiskMetricForBond(BondData bondData) {
-        // CurrentFairValue(Bond) × (−DurationMod(Bond) × 1 + 1/2 × Convexity(Bond) × 1;
+    @Transactional
+    private void calculateRiskMetricForBond(ParsingResult parsingResult) {
+        HypotheticalTrade hypotheticalTrade = hypotheticalTradeRepository.findByScenarioAndIsinAndRiskMetric(
+                scenarioRepository.findById(parsingResult.scenarioId()),
+                parsingResult.isin(),
+                parsingResult.riskMetric()
+        );
+
+        switch (parsingResult.riskMetric()) {
+            case HypotheticalTrade.RiskMetricType.DV01 -> calculateDv01ForBond(hypotheticalTrade, parsingResult);
+        }
+    }
+
+    // TODO: refactor
+    private void calculateDv01ForBond(HypotheticalTrade hypotheticalTrade, ParsingResult parsingResult) {
+        BondDetails bondDetails = objectMapper.convertValue(parsingResult.instrumentDetails(), BondDetails.class);
+
+        BigDecimal pDirty = parsingResult.nominalPrice().divide(new BigDecimal(100), RoundingMode.HALF_UP)
+                .add(bondDetails.accruedCouponIncome());
+
+        BigDecimal currentFairValue = hypotheticalTrade.getPositionSize().multiply(pDirty);
+        BigDecimal firstBp = new BigDecimal("0.0001");
+        BigDecimal appliedDuration = bondDetails.modifiedDuration().negate().multiply(firstBp);
+        BigDecimal firstBpSquared = firstBp.multiply(firstBp);
+        BigDecimal appliedConvexity = new BigDecimal("0.5").multiply(bondDetails.convexity()).multiply(firstBpSquared);
+
+        calculatedRiskMetricRepository.persist(
+                CalculatedRiskMetric.builder()
+                        .hypotheticalTrade(hypotheticalTrade)
+                        .instrumentName(parsingResult.name())
+                        .currentFairValueRubles(currentFairValue)
+                        .appliedConvexity(appliedConvexity)
+                        .calculatedRiskMetric(currentFairValue.multiply(appliedDuration.add(appliedConvexity)))
+                        .build()
+        );
     }
 }

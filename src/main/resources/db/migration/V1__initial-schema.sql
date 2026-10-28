@@ -19,7 +19,7 @@ CREATE TABLE hypothetical_trades(
     risk_metric   risk_metric_type NOT NULL,
     calculated_at TIMESTAMP,
 
-    CONSTRAINT methodology_per_isin_in_scenario UNIQUE (scenario_id, isin, methodology)
+    CONSTRAINT methodology_per_isin_in_scenario UNIQUE (scenario_id, isin, risk_metric)
 );
 
 CREATE TABLE calculated_risk_metrics(
@@ -27,9 +27,8 @@ CREATE TABLE calculated_risk_metrics(
     hypothetical_trade_id     UUID      NOT NULL REFERENCES hypothetical_trades(id),
     instrument_name           VARCHAR   NOT NULL,
     current_fair_value_rubles NUMERIC   NOT NULL,
-    fix_rate_to_rubles        NUMERIC   NOT NULL,
-    fix_rate_as_of            TIMESTAMP NOT NULL,
+    -- fix_rate_to_rubles        NUMERIC   NOT NULL,
+    -- fix_rate_as_of            TIMESTAMP NOT NULL,
     applied_convexity         NUMERIC   NOT NULL,
-    result_concurrency        VARCHAR   NOT NULL,
-    calculated_risk_metic     NUMERIC   NOT NULL,
+    calculated_risk_metic     NUMERIC   NOT NULL
 );

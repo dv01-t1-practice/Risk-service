@@ -76,6 +76,7 @@ public class ScenarioService {
         }
 
         Scenario scenarioCreated = Scenario.builder()
+                .name(dto.name())
                 .ownerId(dto.ownerId())
                 .status(Scenario.ScenarioStatus.CREATED)
                 .build();

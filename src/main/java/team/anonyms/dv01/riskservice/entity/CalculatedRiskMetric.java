@@ -30,17 +30,16 @@ public class CalculatedRiskMetric {
     @NotNull
     private BigDecimal currentFairValueRubles;
 
+    /*
     @NotNull
     private BigDecimal fixRateToRubles;
 
     @NotNull
     private Instant fixRateAsOf;
+     */
 
     @NotNull
     private BigDecimal appliedConvexity;
-
-    @NotNull
-    private String resultCurrency;
 
     @NotNull
     private BigDecimal calculatedRiskMetric;

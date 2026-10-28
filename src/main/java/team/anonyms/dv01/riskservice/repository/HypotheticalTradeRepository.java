@@ -13,4 +13,12 @@ public class HypotheticalTradeRepository implements PanacheRepositoryBase<Hypoth
     public List<HypotheticalTrade> findAllHypotheticalTradesByScenario(Scenario scenario) {
         return find("scenario", scenario).list();
     }
+
+    public HypotheticalTrade findByScenarioAndIsinAndRiskMetric(
+            Scenario scenario,
+            String isin,
+            HypotheticalTrade.RiskMetricType riskMetric
+    ) {
+        return find("scenario = ?1 and isin = ?2 and riskMetric = ?3", scenario, isin, riskMetric).firstResult();
+    }
 }

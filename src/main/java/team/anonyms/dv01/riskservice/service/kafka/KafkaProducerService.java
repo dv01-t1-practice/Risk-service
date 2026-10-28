@@ -21,7 +21,6 @@ public class KafkaProducerService {
     private final ScenarioService scenarioService;
     private final HypotheticalTradeRepository hypotheticalTradeRepository;
 
-
     @Inject
     @Channel("parsing-requests")
     private Emitter<ParsingRequest> parsingRequestEmitter;
@@ -41,7 +40,6 @@ public class KafkaProducerService {
                 )
         );
     }
-
 
     private void sendParsingRequest(ParsingRequest parsingRequest) {
         parsingRequestEmitter.send(parsingRequest);

@@ -17,6 +17,8 @@ quarkus:
   redis:
     hosts: ${REDIS_URL:redis://redis:6380}
     password: ${REDIS_PASSWORD:secret}
+  flyway:
+    migrate-at-startup: true
   log:
     category:
       "io.quarkus.category":
