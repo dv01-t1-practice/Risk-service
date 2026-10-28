@@ -25,7 +25,7 @@ public class HypotheticalTradeController {
     @ResponseStatus(200)
     public List<HypotheticalTradeControllerDto> getAllHypotheticalTradesByScenarioId(
             @HeaderParam("X-User-Id") UUID userId,
-            UUID scenarioId
+            @RestQuery UUID scenarioId
     ) {
         log.atInfo()
                 .setMessage("API endpoint is called")
@@ -80,7 +80,7 @@ public class HypotheticalTradeController {
 
     @DELETE
     @ResponseStatus(204)
-    public void deleteHypotheticalTrade(@HeaderParam("X-User-Id") UUID userId, UUID hypotheticalTradeId) {
+    public void deleteHypotheticalTrade(@HeaderParam("X-User-Id") UUID userId, @RestQuery UUID hypotheticalTradeId) {
         log.atInfo()
                 .setMessage("API endpoint is called")
                 .addKeyValue("API endpoint", "DELETE /hypothetical-trade")

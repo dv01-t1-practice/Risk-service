@@ -1,8 +1,8 @@
 quarkus:
   application:
     name: risk-service
-    rest:
-      path: /api/v1
+  rest:
+    path: /api/v1
   datasource:
     db-kind: postgresql
     jdbc:

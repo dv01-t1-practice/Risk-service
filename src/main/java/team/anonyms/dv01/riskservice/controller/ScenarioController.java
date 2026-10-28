@@ -69,7 +69,7 @@ public class ScenarioController {
 
     @DELETE
     @ResponseStatus(204)
-    public void deleteScenario(@HeaderParam("X-User-Id") UUID userId, UUID scenarioId) {
+    public void deleteScenario(@HeaderParam("X-User-Id") UUID userId, @RestQuery UUID scenarioId) {
         log.atInfo()
                 .setMessage("API endpoint is called")
                 .addKeyValue("API endpoint", "DELETE /scenario")
