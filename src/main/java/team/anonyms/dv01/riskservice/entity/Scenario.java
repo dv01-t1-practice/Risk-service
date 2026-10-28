@@ -3,7 +3,9 @@ package team.anonyms.dv01.riskservice.entity;
 import io.smallrye.common.constraint.NotNull;
 import jakarta.persistence.*;
 import lombok.*;
+import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.UpdateTimestamp;
+import org.hibernate.type.SqlTypes;
 
 import java.time.Instant;
 import java.util.UUID;
@@ -33,7 +35,8 @@ public class Scenario {
     @NotNull
     private UUID ownerId;
 
-    @ManyToOne(optional = false)
+    @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.NAMED_ENUM)
     @NotNull
     private ScenarioStatus status;
 

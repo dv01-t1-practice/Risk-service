@@ -30,5 +30,5 @@ CREATE TABLE calculated_risk_metrics(
     -- fix_rate_to_rubles        NUMERIC   NOT NULL,
     -- fix_rate_as_of            TIMESTAMP NOT NULL,
     applied_convexity         NUMERIC   NOT NULL,
-    calculated_risk_metic     NUMERIC   NOT NULL
+    calculated_risk_metric    NUMERIC   NOT NULL
 );

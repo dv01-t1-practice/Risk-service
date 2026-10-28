@@ -3,6 +3,8 @@ package team.anonyms.dv01.riskservice.entity;
 import io.smallrye.common.constraint.NotNull;
 import jakarta.persistence.*;
 import lombok.*;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -24,6 +26,7 @@ public class HypotheticalTrade {
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
+    @ManyToOne(optional = false)
     @NotNull
     private Scenario scenario;
 
@@ -33,6 +36,8 @@ public class HypotheticalTrade {
     @NotNull
     private BigDecimal positionSize;
 
+    @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.NAMED_ENUM)
     @NotNull
     private RiskMetricType riskMetric;
 

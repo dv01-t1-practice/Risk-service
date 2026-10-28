@@ -47,10 +47,7 @@ public class HypotheticalTradeService {
                             hypotheticalTrade.getCalculatedAt(),
                             new CalculatedRiskMetricServiceDto(
                                     calculatedRiskMetric.getCurrentFairValueRubles(),
-                                    calculatedRiskMetric.getFixRateToRubles(),
-                                    calculatedRiskMetric.getFixRateAsOf(),
                                     calculatedRiskMetric.getAppliedConvexity(),
-                                    calculatedRiskMetric.getResultCurrency(),
                                     calculatedRiskMetric.getCalculatedRiskMetric()
                             )
                     );

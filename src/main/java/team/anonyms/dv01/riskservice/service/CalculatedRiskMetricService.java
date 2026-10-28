@@ -23,13 +23,13 @@ public class CalculatedRiskMetricService {
     private final CalculatedRiskMetricRepository calculatedRiskMetricRepository;
     private final ObjectMapper objectMapper;
 
+    @Transactional
     public void calculateRiskMetric(ParsingResult parsingResult) {
         switch (parsingResult.instrumentType()) {
             case "BOND" -> calculateRiskMetricForBond(parsingResult);
         }
     }
 
-    @Transactional
     private void calculateRiskMetricForBond(ParsingResult parsingResult) {
         HypotheticalTrade hypotheticalTrade = hypotheticalTradeRepository.findByScenarioAndIsinAndRiskMetric(
                 scenarioRepository.findById(parsingResult.scenarioId()),
