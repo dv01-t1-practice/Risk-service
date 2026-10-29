@@ -82,16 +82,19 @@ public class ScenarioService {
                 .build();
 
         scenarioRepository.persist(scenarioCreated);
-        hypotheticalTradeRepository.persist(
-                dto.hypotheticalTrades().stream().map(
-                        (ht) -> HypotheticalTrade.builder()
-                                .scenario(scenarioCreated)
-                                .isin(ht.isin())
-                                .positionSize(ht.positionSize())
-                                .riskMetric(ht.riskMetric())
-                                .build()
-                )
-        );
+
+        if (dto.hypotheticalTrades() != null) {
+            hypotheticalTradeRepository.persist(
+                    dto.hypotheticalTrades().stream().map(
+                            (ht) -> HypotheticalTrade.builder()
+                                    .scenario(scenarioCreated)
+                                    .isin(ht.isin())
+                                    .positionSize(ht.positionSize())
+                                    .riskMetric(ht.riskMetric())
+                                    .build()
+                    )
+            );
+        }
     }
 
     @Transactional

@@ -46,7 +46,7 @@ public class CalculatedRiskMetricService {
     private void calculateDv01ForBond(HypotheticalTrade hypotheticalTrade, ParsingResult parsingResult) {
         BondDetails bondDetails = objectMapper.convertValue(parsingResult.instrumentDetails(), BondDetails.class);
 
-        BigDecimal pDirty = parsingResult.nominalPrice().divide(new BigDecimal(100), RoundingMode.HALF_UP)
+        BigDecimal pDirty = parsingResult.nominalPrice().multiply(parsingResult.cleanPrice()).divide(new BigDecimal(100), RoundingMode.HALF_UP)
                 .add(bondDetails.accruedCouponIncome());
 
         BigDecimal currentFairValue = hypotheticalTrade.getPositionSize().multiply(pDirty);
