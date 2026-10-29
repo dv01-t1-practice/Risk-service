@@ -5,6 +5,7 @@ import jakarta.persistence.EntityNotFoundException;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import team.anonyms.dv01.riskservice.dto.service.calculatedriskmetric.CalculatedRiskMetricServiceDto;
+import team.anonyms.dv01.riskservice.dto.service.hypotheticaltrade.HypotheticalTradeResultServiceDto;
 import team.anonyms.dv01.riskservice.dto.service.hypotheticaltrade.HypotheticalTradeServiceDto;
 import team.anonyms.dv01.riskservice.dto.service.hypotheticaltrade.HypotheticalTradeToCreateServiceDto;
 import team.anonyms.dv01.riskservice.dto.service.hypotheticaltrade.HypotheticalTradeToUpdateServiceDto;
@@ -28,6 +29,23 @@ public class HypotheticalTradeService {
 
     @Transactional
     public List<HypotheticalTradeServiceDto> getAllHypotheticalTradesByScenarioId(UUID userId, UUID scenarioId) {
+        return hypotheticalTradeRepository.findAllHypotheticalTradesByScenario(
+                scenarioService.validateUserOnIdorAndReturnScenario(
+                        userId,
+                        scenarioId
+                )
+        ).stream().map(
+                hypotheticalTrade -> new HypotheticalTradeServiceDto(
+                        hypotheticalTrade.getId(),
+                        hypotheticalTrade.getIsin(),
+                        hypotheticalTrade.getPositionSize(),
+                        hypotheticalTrade.getRiskMetric()
+                )
+        ).toList();
+    }
+
+    @Transactional
+    public List<HypotheticalTradeResultServiceDto> getAllHypotheticalTradeResultsByScenarioId(UUID userId, UUID scenarioId) {
         // TODO: fix N+1 problem
         return hypotheticalTradeRepository.findAllHypotheticalTradesByScenario(
                 scenarioService.validateUserOnIdorAndReturnScenario(
@@ -39,7 +57,7 @@ public class HypotheticalTradeService {
                     CalculatedRiskMetric calculatedRiskMetric = calculatedRiskMetricRepository
                             .findCalculatedRiskMetricByHypotheticalTrade(hypotheticalTrade);
 
-                    return new HypotheticalTradeServiceDto(
+                    return new HypotheticalTradeResultServiceDto(
                             hypotheticalTrade.getId(),
                             calculatedRiskMetric.getInstrumentName(),
                             hypotheticalTrade.getIsin(),

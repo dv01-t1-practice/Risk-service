@@ -2,8 +2,10 @@ package team.anonyms.dv01.riskservice.mapper;
 
 import org.mapstruct.Mapper;
 import team.anonyms.dv01.riskservice.dto.controller.hypotheticaltrade.HypotheticalTradeControllerDto;
+import team.anonyms.dv01.riskservice.dto.controller.hypotheticaltrade.HypotheticalTradeResultControllerDto;
 import team.anonyms.dv01.riskservice.dto.controller.hypotheticaltrade.HypotheticalTradeToCreateControllerDto;
 import team.anonyms.dv01.riskservice.dto.controller.hypotheticaltrade.HypotheticalTradeToUpdateControllerDto;
+import team.anonyms.dv01.riskservice.dto.service.hypotheticaltrade.HypotheticalTradeResultServiceDto;
 import team.anonyms.dv01.riskservice.dto.service.hypotheticaltrade.HypotheticalTradeServiceDto;
 import team.anonyms.dv01.riskservice.dto.service.hypotheticaltrade.HypotheticalTradeToCreateServiceDto;
 import team.anonyms.dv01.riskservice.dto.service.hypotheticaltrade.HypotheticalTradeToUpdateServiceDto;
@@ -23,5 +25,9 @@ public interface HypotheticalTradeMapper {
 
     HypotheticalTradeControllerDto hypotheticalTradeServiceToControllerDto(
             HypotheticalTradeServiceDto hypotheticalTradeServiceDto
+    );
+
+    HypotheticalTradeResultControllerDto hypotheticalTradeResultServiceToControllerDto(
+            HypotheticalTradeResultServiceDto hypotheticalTradeResultServiceDto
     );
 }
