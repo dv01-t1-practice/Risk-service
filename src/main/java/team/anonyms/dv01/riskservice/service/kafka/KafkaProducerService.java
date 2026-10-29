@@ -36,6 +36,8 @@ public class KafkaProducerService {
 
         sendParsingRequest(
                 new ParsingRequest(
+                        hypotheticalTrade.getScenario().getId(),
+                        hypotheticalTrade.getRiskMetric().toString(),
                         hypotheticalTrade.getIsin()
                 )
         );

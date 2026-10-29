@@ -19,6 +19,8 @@ quarkus:
     password: ${REDIS_PASSWORD:secret}
   flyway:
     migrate-at-startup: true
+  swagger-ui:
+    always-include: true
   log:
     category:
       "io.quarkus.category":
