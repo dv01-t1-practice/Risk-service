@@ -9,6 +9,7 @@ import java.util.UUID;
 
 public record HypotheticalTradeControllerDto(
         UUID id,
+        String instrumentName,
         String isin,
         BigDecimal positionSize,
         HypotheticalTrade.RiskMetricType riskMetric,

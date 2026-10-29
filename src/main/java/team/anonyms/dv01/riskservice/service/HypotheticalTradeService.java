@@ -41,6 +41,7 @@ public class HypotheticalTradeService {
 
                     return new HypotheticalTradeServiceDto(
                             hypotheticalTrade.getId(),
+                            calculatedRiskMetric.getInstrumentName(),
                             hypotheticalTrade.getIsin(),
                             hypotheticalTrade.getPositionSize(),
                             hypotheticalTrade.getRiskMetric(),
