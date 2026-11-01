@@ -9,7 +9,9 @@ import org.eclipse.microprofile.reactive.messaging.Channel;
 import org.eclipse.microprofile.reactive.messaging.Emitter;
 import team.anonyms.dv01.riskservice.dto.service.kafka.ParsingRequest;
 import team.anonyms.dv01.riskservice.entity.HypotheticalTrade;
+import team.anonyms.dv01.riskservice.entity.RiskMetric;
 import team.anonyms.dv01.riskservice.repository.HypotheticalTradeRepository;
+import team.anonyms.dv01.riskservice.repository.RiskMetricRepository;
 import team.anonyms.dv01.riskservice.service.ScenarioService;
 
 import java.util.UUID;
@@ -20,6 +22,7 @@ import java.util.UUID;
 public class KafkaProducerService {
     private final ScenarioService scenarioService;
     private final HypotheticalTradeRepository hypotheticalTradeRepository;
+    private final RiskMetricRepository riskMetricRepository;
 
     @Inject
     @Channel("parsing-requests")
@@ -37,8 +40,9 @@ public class KafkaProducerService {
         sendParsingRequest(
                 new ParsingRequest(
                         hypotheticalTrade.getScenario().getId(),
-                        hypotheticalTrade.getRiskMetric().toString(),
-                        hypotheticalTrade.getIsin()
+                        hypotheticalTrade.getIsin(),
+                        riskMetricRepository.findAllRiskMetricsByHypotheticalTrade(hypotheticalTrade)
+                                .stream().map(RiskMetric::getType).toList()
                 )
         );
     }

@@ -6,7 +6,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.jboss.resteasy.reactive.ResponseStatus;
 import org.jboss.resteasy.reactive.RestQuery;
 import team.anonyms.dv01.riskservice.dto.controller.hypotheticaltrade.HypotheticalTradeControllerDto;
-import team.anonyms.dv01.riskservice.dto.controller.hypotheticaltrade.HypotheticalTradeResultControllerDto;
 import team.anonyms.dv01.riskservice.dto.controller.hypotheticaltrade.HypotheticalTradeToCreateControllerDto;
 import team.anonyms.dv01.riskservice.dto.controller.hypotheticaltrade.HypotheticalTradeToUpdateControllerDto;
 import team.anonyms.dv01.riskservice.mapper.HypotheticalTradeMapper;
@@ -36,24 +35,6 @@ public class HypotheticalTradeController {
 
         return hypotheticalTradeService.getAllHypotheticalTradesByScenarioId(userId, scenarioId)
                 .stream().map(hypotheticalTradeMapper::hypotheticalTradeServiceToControllerDto).toList();
-    }
-
-    @GET
-    @Path("/result")
-    @ResponseStatus(200)
-    public List<HypotheticalTradeResultControllerDto> getAllHypotheticalTradeResultsByScenarioId(
-            @HeaderParam("X-User-Id") UUID userId,
-            @RestQuery UUID scenarioId
-    ) {
-        log.atInfo()
-                .setMessage("API endpoint is called")
-                .addKeyValue("API endpoint", "GET /hypothetical-trade/result")
-                .addKeyValue("userId", userId)
-                .addKeyValue("scenarioId", scenarioId)
-                .log();
-
-        return hypotheticalTradeService.getAllHypotheticalTradeResultsByScenarioId(userId, scenarioId)
-                .stream().map(hypotheticalTradeMapper::hypotheticalTradeResultServiceToControllerDto).toList();
     }
 
     @POST

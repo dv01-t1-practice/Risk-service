@@ -1,7 +1,10 @@
 package team.anonyms.dv01.riskservice.dto.service.instrumentdetails;
 
+import io.quarkus.runtime.annotations.RegisterForReflection;
+
 import java.math.BigDecimal;
 
+@RegisterForReflection
 public record BondDetails(
         String couponType,
         String paymentPeriod,
@@ -9,5 +12,5 @@ public record BondDetails(
         BigDecimal accruedCouponIncome,
         BigDecimal modifiedDuration,
         BigDecimal convexity
-) implements Calculatable {
+) {
 }

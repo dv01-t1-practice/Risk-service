@@ -16,7 +16,7 @@ public class ScenarioRepository implements PanacheRepositoryBase<Scenario, UUID>
         return find("name = ?1 and ownerId = ?2", name, ownerId).firstResultOptional();
     }
 
-    public List<Scenario> findScenariosByOwnerId(UUID ownerId, int pageIndex, int pageSize) {
+    public List<Scenario> findPaginatedScenariosByOwnerId(UUID ownerId, int pageIndex, int pageSize) {
         return find("ownerId", Sort.by("updatedAt", Sort.Direction.Descending), ownerId)
                 .page(Page.of(pageIndex, pageSize))
                 .list();

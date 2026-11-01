@@ -54,8 +54,19 @@ public class ScenarioService {
         return scenario;
     }
 
+    public void validateUserOnIdor(UUID userId, Scenario scenario) {
+        if (!scenario.getOwnerId().equals(userId)) {
+            throw new IdorException(
+                    "IDOR is occurred. User with id=" + userId +
+                            " requested access to a scenario which belongs only to the other user; ownerId="
+                            + scenario.getOwnerId() + "; scenarioId=" + scenario.getOwnerId()
+            );
+        }
+    }
+
+
     public List<ScenarioServiceDto> getPaginatedScenarios(UUID ownerId, PaginationData paginationData) {
-        return scenarioRepository.findScenariosByOwnerId(ownerId, paginationData.pageIndex(), paginationData.pageSize())
+        return scenarioRepository.findPaginatedScenariosByOwnerId(ownerId, paginationData.pageIndex(), paginationData.pageSize())
                 .stream().map(
                         scenario -> new ScenarioServiceDto(
                                 scenario.getId(),
@@ -90,7 +101,6 @@ public class ScenarioService {
                                     .scenario(scenarioCreated)
                                     .isin(ht.isin())
                                     .positionSize(ht.positionSize())
-                                    .riskMetric(ht.riskMetric())
                                     .build()
                     )
             );

@@ -11,17 +11,14 @@ import java.time.Instant;
 import java.util.UUID;
 
 @Getter
-@Setter
 @AllArgsConstructor
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @Builder
 @Entity
-@Table(name = "scenarios")
 public class Scenario {
     public enum ScenarioStatus {
         CREATED,
         PARSING,
-        CALCULATING,
         CALCULATED
     }
 
@@ -30,16 +27,19 @@ public class Scenario {
     private UUID id;
 
     @NotNull
-    private String name;
-
-    @NotNull
     private UUID ownerId;
 
+    @Setter
+    @NotNull
+    private String name;
+
+    @Setter
     @Enumerated(EnumType.STRING)
     @JdbcTypeCode(SqlTypes.NAMED_ENUM)
     @NotNull
     private ScenarioStatus status;
 
+    @Setter
     @UpdateTimestamp
     @NotNull
     private Instant updatedAt;

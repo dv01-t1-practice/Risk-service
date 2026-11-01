@@ -12,7 +12,7 @@ import team.anonyms.dv01.riskservice.dto.service.hypotheticaltrade.HypotheticalT
 
 import java.util.UUID;
 
-@Mapper(uses = CalculatedRiskMetricMapper.class)
+@Mapper(uses = RiskMetricCalculationResultMapper.class)
 public interface HypotheticalTradeMapper {
     HypotheticalTradeToCreateServiceDto hypotheticalTradeToCreateControllerToServiceDto(
             HypotheticalTradeToCreateControllerDto hypotheticalTradeToCreateControllerDto

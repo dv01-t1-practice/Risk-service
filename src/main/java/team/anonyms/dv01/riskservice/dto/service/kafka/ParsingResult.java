@@ -1,19 +1,23 @@
 package team.anonyms.dv01.riskservice.dto.service.kafka;
 
-import team.anonyms.dv01.riskservice.dto.service.instrumentdetails.Calculatable;
-import team.anonyms.dv01.riskservice.entity.HypotheticalTrade;
+import com.fasterxml.jackson.databind.JsonNode;
+import io.quarkus.runtime.annotations.RegisterForReflection;
+import team.anonyms.dv01.riskservice.entity.RiskMetric;
 
 import java.math.BigDecimal;
 import java.util.UUID;
 
+@RegisterForReflection
 public record ParsingResult (
         UUID scenarioId,
-        HypotheticalTrade.RiskMetricType riskMetric,
         String isin,
         String instrumentType,
-        String name,
+        UUID instrumentSnapshotId,
+        RiskMetric.Type riskMetric,
         BigDecimal nominalPrice,
         BigDecimal cleanPrice,
-        Calculatable instrumentDetails
+        String nominalCurrency,
+        BigDecimal currencyRateToRub,
+        JsonNode instrumentDetails
 ) {
 }

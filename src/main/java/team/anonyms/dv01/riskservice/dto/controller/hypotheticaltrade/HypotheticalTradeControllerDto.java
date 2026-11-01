@@ -1,14 +1,14 @@
 package team.anonyms.dv01.riskservice.dto.controller.hypotheticaltrade;
 
-import team.anonyms.dv01.riskservice.entity.HypotheticalTrade;
+import team.anonyms.dv01.riskservice.entity.RiskMetric;
 
-import java.math.BigDecimal;
+import java.util.List;
 import java.util.UUID;
 
 public record HypotheticalTradeControllerDto(
         UUID id,
         String isin,
-        BigDecimal positionSize,
-        HypotheticalTrade.RiskMetricType riskMetric
+        Integer positionSize,
+        List<RiskMetric.Type> type
 ) {
 }
