@@ -1,0 +1,98 @@
+package team.anonyms.stockcalculator.riskmetricservice.controller;
+
+import jakarta.ws.rs.GET;
+import jakarta.ws.rs.HeaderParam;
+import jakarta.ws.rs.POST;
+import jakarta.ws.rs.Path;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.jboss.resteasy.reactive.ResponseStatus;
+import org.jboss.resteasy.reactive.RestPath;
+import team.anonyms.stockcalculator.riskmetricservice.dto.controller.hypotheticaltrade.HypotheticalTradeResultControllerDto;
+import team.anonyms.stockcalculator.riskmetricservice.dto.controller.scenario.ScenarioResultControllerDto;
+import team.anonyms.stockcalculator.riskmetricservice.mapper.HypotheticalTradeMapper;
+import team.anonyms.stockcalculator.riskmetricservice.mapper.ScenarioMapper;
+import team.anonyms.stockcalculator.riskmetricservice.service.RiskMetricService;
+import team.anonyms.stockcalculator.riskmetricservice.service.kafka.KafkaProducerService;
+
+import java.util.List;
+import java.util.UUID;
+
+@Slf4j
+@RequiredArgsConstructor
+@Path("/calculator")
+public class CalculatorController {
+    private final RiskMetricService riskMetricService;
+    private final KafkaProducerService kafkaProducerService;
+    private final HypotheticalTradeMapper hypotheticalTradeMapper;
+    private final ScenarioMapper scenarioMapper;
+
+    @GET
+    @Path("/result/risk-metric/scenario/{scenarioId}")
+    @ResponseStatus(200)
+    public ScenarioResultControllerDto getCalculationResultByScenarioId(
+            @HeaderParam("X-User-Id") UUID userId,
+            @RestPath UUID scenarioId
+    ) {
+        log.atInfo()
+                .setMessage("API endpoint is called")
+                .addKeyValue("API endpoint", "GET /hypothetical-trade/result?scenarioId=")
+                .addKeyValue("userId", userId)
+                .addKeyValue("scenarioId", scenarioId)
+                .log();
+
+        return scenarioMapper.scenarioResultServiceToControllerDto(
+                riskMetricService.getAllResultsByScenarioId(userId, scenarioId)
+        );
+    }
+
+    @GET
+    @Path("/result/risk-metric/hypothetical-trade/{hypotheticalTradeId}")
+    @ResponseStatus(200)
+    public List<HypotheticalTradeResultControllerDto> getCalculationResultByHypotheticalTradeId(
+            @HeaderParam("X-User-Id") UUID userId,
+            @RestPath UUID hypotheticalTradeId
+    ) {
+        log.atInfo()
+                .setMessage("API endpoint is called")
+                .addKeyValue("API endpoint", "GET /hypothetical-trade/result?hypotheticalTradeId=")
+                .addKeyValue("userId", userId)
+                .addKeyValue("scenarioId", hypotheticalTradeId)
+                .log();
+
+        return riskMetricService.getAllResultsByHypotheticalTradeId(userId, hypotheticalTradeId)
+                .stream().map(hypotheticalTradeMapper::hypotheticalTradeResultServiceToControllerDto).toList();
+    }
+
+    @POST
+    @Path("/hypothetical-trade")
+    @ResponseStatus(202)
+    public void calculateRiskMetricsForHypotheticalTrade(
+            @HeaderParam("X-User-Id") UUID userId,
+            UUID hypotheticalTradeId
+    ) {
+        log.atInfo()
+                .setMessage("API endpoint is called")
+                .addKeyValue("API endpoint", "POST /calculator?hypotheticalTradeId=")
+                .addKeyValue("userId", userId)
+                .addKeyValue("hypotheticalTradeId", hypotheticalTradeId)
+                .log();
+
+        kafkaProducerService.calculateRiskMetricForHypotheticalTrade(userId, hypotheticalTradeId);
+    }
+
+    @POST
+    @Path("/scenario")
+    @ResponseStatus(202)
+    public void calculateRiskMetricsFroScenario(@HeaderParam("X-User-Id") UUID userId, UUID scenarioId) {
+        log.atInfo()
+                .setMessage("API endpoint is called")
+                .addKeyValue("API endpoint", "POST /calculator?scenarioId=")
+                .addKeyValue("userId", userId)
+                .addKeyValue("scenarioId", scenarioId)
+                .log();
+
+        kafkaProducerService.calculateRiskMetricForScenario(userId, scenarioId);
+    }
+
+}

@@ -5,11 +5,11 @@ quarkus:
     path: /api/v1
   datasource:
     db-kind: postgresql
+    username: ${POSTGRES_USER:admin}
+    password: ${POSTGRES_PASSWORD:admin}
     jdbc:
-      username: ${POSTGRES_USER:admin}
-      password: ${POSTGRES_PASSWORD:admin}
+      driver: org.postgresql.Driver
       url: ${POSTGRES_DB:jdbc:postgresql://db:5433/postgres}
-      driver-class-name: org.postgresql.Driver
   hibernate-orm:
     physical-naming-strategy: org.hibernate.boot.model.naming.CamelCaseToUnderscoresNamingStrategy
     schema-management:
@@ -18,13 +18,15 @@ quarkus:
     hosts: ${REDIS_URL:redis://redis:6380}
     password: ${REDIS_PASSWORD:secret}
   flyway:
-    migrate-at-startup: true
+    migrate-at-start: true
   swagger-ui:
     always-include: true
   log:
     category:
       "io.quarkus.category":
         level: INFO
+  native:
+    native-image-xmx: 4g
 
 kafka:
   bootstrap:
@@ -35,9 +37,9 @@ mp:
     outgoing:
       parsing-requests:
         connector: smallrye-kafka
-        topic: parsing-requests
+        topic: parsing.requests
     incoming:
       parsing-results:
         connector: smallrye-kafka
-        topic: parsing-results
+        topic: parsing.results
         failure-strategy: ignore
