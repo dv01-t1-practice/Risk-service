@@ -6,7 +6,9 @@ import lombok.RequiredArgsConstructor;
 import team.anonyms.stockcalculator.riskmetricservice.dto.service.calculatedriskmetric.Dv01CalculationResultDto;
 import team.anonyms.stockcalculator.riskmetricservice.dto.service.calculatedriskmetric.RiskMetricCalculationResultServiceDto;
 import team.anonyms.stockcalculator.riskmetricservice.dto.service.hypotheticaltrade.HypotheticalTradeResultServiceDto;
+import team.anonyms.stockcalculator.riskmetricservice.dto.service.hypotheticaltrade.HypotheticalTradeServiceDto;
 import team.anonyms.stockcalculator.riskmetricservice.dto.service.riskmetric.RiskMetricServiceDto;
+import team.anonyms.stockcalculator.riskmetricservice.dto.service.scenario.ScenarioResultServiceDto;
 import team.anonyms.stockcalculator.riskmetricservice.entity.HypotheticalTrade;
 import team.anonyms.stockcalculator.riskmetricservice.entity.RiskMetric;
 import team.anonyms.stockcalculator.riskmetricservice.entity.RiskMetricCalculationResult;
@@ -24,6 +26,7 @@ import java.util.UUID;
 @ApplicationScoped
 public class RiskMetricService {
     private final ScenarioService scenarioService;
+    private final HypotheticalTradeService hypotheticalTradeService;
     private final RiskMetricRepository riskMetricRepository;
     private final RiskMetricCalculationResultRepository riskMetricCalculationResultRepository;
     private final Dv01CalculationResultRepository dv01CalculationResultRepository;
@@ -70,6 +73,27 @@ public class RiskMetricService {
                     );
                 }
         ).toList();
+    }
+
+    @Transactional
+    public ScenarioResultServiceDto getAllResultsByScenarioId(UUID userId, UUID scenarioId) {
+        scenarioService.validateUserOnIdorAndReturnScenario(userId, scenarioId);
+        List<HypotheticalTradeServiceDto> hypotheticalTradeServiceDtos = hypotheticalTradeService
+                .getAllHypotheticalTradesByScenarioId(userId, scenarioId);
+
+        List<ScenarioResultServiceDto.RiskMetricResultsForHypotheticalTradeServiceDto> serviceTradeResults = new
+                ArrayList<>();
+
+        hypotheticalTradeServiceDtos.forEach(
+                hypotheticalTrade -> serviceTradeResults.add(
+                        new ScenarioResultServiceDto.RiskMetricResultsForHypotheticalTradeServiceDto(
+                                hypotheticalTrade.id(),
+                                getAllResultsByHypotheticalTradeId(userId, hypotheticalTrade.id())
+                        )
+                )
+        );
+
+        return new ScenarioResultServiceDto(scenarioId, serviceTradeResults);
     }
 
     @Transactional

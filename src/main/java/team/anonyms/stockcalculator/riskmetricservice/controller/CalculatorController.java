@@ -8,9 +8,10 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jboss.resteasy.reactive.ResponseStatus;
 import org.jboss.resteasy.reactive.RestPath;
-import org.jboss.resteasy.reactive.RestQuery;
 import team.anonyms.stockcalculator.riskmetricservice.dto.controller.hypotheticaltrade.HypotheticalTradeResultControllerDto;
+import team.anonyms.stockcalculator.riskmetricservice.dto.controller.scenario.ScenarioResultControllerDto;
 import team.anonyms.stockcalculator.riskmetricservice.mapper.HypotheticalTradeMapper;
+import team.anonyms.stockcalculator.riskmetricservice.mapper.ScenarioMapper;
 import team.anonyms.stockcalculator.riskmetricservice.service.RiskMetricService;
 import team.anonyms.stockcalculator.riskmetricservice.service.kafka.KafkaProducerService;
 
@@ -24,17 +25,37 @@ public class CalculatorController {
     private final RiskMetricService riskMetricService;
     private final KafkaProducerService kafkaProducerService;
     private final HypotheticalTradeMapper hypotheticalTradeMapper;
+    private final ScenarioMapper scenarioMapper;
 
     @GET
-    @Path("/result")
+    @Path("/result/risk-metric/scenario/{scenarioId}")
     @ResponseStatus(200)
-    public List<HypotheticalTradeResultControllerDto> getCalculationResultByHypotheticalTradeId(
+    public ScenarioResultControllerDto getCalculationResultByScenarioId(
             @HeaderParam("X-User-Id") UUID userId,
-            @RestQuery UUID hypotheticalTradeId
+            @RestPath UUID scenarioId
     ) {
         log.atInfo()
                 .setMessage("API endpoint is called")
-                .addKeyValue("API endpoint", "GET /hypothetical-trade/result")
+                .addKeyValue("API endpoint", "GET /hypothetical-trade/result?scenarioId=")
+                .addKeyValue("userId", userId)
+                .addKeyValue("scenarioId", scenarioId)
+                .log();
+
+        return scenarioMapper.scenarioResultServiceToControllerDto(
+                riskMetricService.getAllResultsByScenarioId(userId, scenarioId)
+        );
+    }
+
+    @GET
+    @Path("/result/risk-metric/hypothetical-trade/{hypotheticalTradeId}")
+    @ResponseStatus(200)
+    public List<HypotheticalTradeResultControllerDto> getCalculationResultByHypotheticalTradeId(
+            @HeaderParam("X-User-Id") UUID userId,
+            @RestPath UUID hypotheticalTradeId
+    ) {
+        log.atInfo()
+                .setMessage("API endpoint is called")
+                .addKeyValue("API endpoint", "GET /hypothetical-trade/result?hypotheticalTradeId=")
                 .addKeyValue("userId", userId)
                 .addKeyValue("scenarioId", hypotheticalTradeId)
                 .log();
@@ -44,17 +65,34 @@ public class CalculatorController {
     }
 
     @POST
-    @Path("/{hypotheticalTradeId}")
+    @Path("/hypothetical-trade")
     @ResponseStatus(202)
-    public void calculate(@HeaderParam("X-User-Id") UUID userId, @RestPath UUID hypotheticalTradeId) {
+    public void calculateRiskMetricsForHypotheticalTrade(
+            @HeaderParam("X-User-Id") UUID userId,
+            UUID hypotheticalTradeId
+    ) {
         log.atInfo()
                 .setMessage("API endpoint is called")
-                .addKeyValue("API endpoint", "POST /calculator/{hypotheticalTradeId}")
+                .addKeyValue("API endpoint", "POST /calculator?hypotheticalTradeId=")
                 .addKeyValue("userId", userId)
                 .addKeyValue("hypotheticalTradeId", hypotheticalTradeId)
                 .log();
 
-        kafkaProducerService.calculate(userId, hypotheticalTradeId);
+        kafkaProducerService.calculateRiskMetricForHypotheticalTrade(userId, hypotheticalTradeId);
+    }
+
+    @POST
+    @Path("/scenario")
+    @ResponseStatus(202)
+    public void calculateRiskMetricsFroScenario(@HeaderParam("X-User-Id") UUID userId, UUID scenarioId) {
+        log.atInfo()
+                .setMessage("API endpoint is called")
+                .addKeyValue("API endpoint", "POST /calculator?scenarioId=")
+                .addKeyValue("userId", userId)
+                .addKeyValue("scenarioId", scenarioId)
+                .log();
+
+        kafkaProducerService.calculateRiskMetricForScenario(userId, scenarioId);
     }
 
 }

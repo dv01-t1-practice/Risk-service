@@ -12,6 +12,7 @@ import team.anonyms.stockcalculator.riskmetricservice.entity.HypotheticalTrade;
 import team.anonyms.stockcalculator.riskmetricservice.entity.RiskMetric;
 import team.anonyms.stockcalculator.riskmetricservice.repository.HypotheticalTradeRepository;
 import team.anonyms.stockcalculator.riskmetricservice.repository.RiskMetricRepository;
+import team.anonyms.stockcalculator.riskmetricservice.service.HypotheticalTradeService;
 import team.anonyms.stockcalculator.riskmetricservice.service.ScenarioService;
 
 import java.util.UUID;
@@ -21,6 +22,7 @@ import java.util.UUID;
 @ApplicationScoped
 public class KafkaProducerService {
     private final ScenarioService scenarioService;
+    private final HypotheticalTradeService hypotheticalTradeService;
     private final HypotheticalTradeRepository hypotheticalTradeRepository;
     private final RiskMetricRepository riskMetricRepository;
 
@@ -28,7 +30,7 @@ public class KafkaProducerService {
     @Channel("parsing-requests")
     private Emitter<ParsingRequest> parsingRequestEmitter;
 
-    public void calculate(UUID userId, UUID hypotheticalTradeId) {
+    public void calculateRiskMetricForHypotheticalTrade(UUID userId, UUID hypotheticalTradeId) {
         HypotheticalTrade hypotheticalTrade = hypotheticalTradeRepository.findById(hypotheticalTradeId);
 
         if (hypotheticalTrade == null) {
@@ -44,6 +46,14 @@ public class KafkaProducerService {
                         riskMetricRepository.findAllRiskMetricsByHypotheticalTrade(hypotheticalTrade)
                                 .stream().map(RiskMetric::getType).toList()
                 )
+        );
+    }
+
+    public void calculateRiskMetricForScenario(UUID userId, UUID scenarioId) {
+        scenarioService.validateUserOnIdorAndReturnScenario(userId, scenarioId);
+        // TODO: fix N+1 problem. Dramatically bad asymptotic here
+        hypotheticalTradeService.getAllHypotheticalTradesByScenarioId(userId, scenarioId).forEach(
+                hypotheticalTrade -> calculateRiskMetricForHypotheticalTrade(userId, hypotheticalTrade.id())
         );
     }
 
