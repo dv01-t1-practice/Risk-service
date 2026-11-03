@@ -19,6 +19,7 @@ quarkus:
     password: ${REDIS_PASSWORD:secret}
   flyway:
     migrate-at-start: true
+    locations: classpath:database/migration
   swagger-ui:
     always-include: true
   log:

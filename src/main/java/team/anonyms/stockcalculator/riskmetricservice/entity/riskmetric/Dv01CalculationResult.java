@@ -30,6 +30,6 @@ public class Dv01CalculationResult {
 
     @MapsId
     @OneToOne(optional = false)
-    @JoinColumn(name = "risk")
+    @JoinColumn(name = "risk_metric_calculation_result_id")
     private RiskMetricCalculationResult riskMetricCalculationResult;
 }
