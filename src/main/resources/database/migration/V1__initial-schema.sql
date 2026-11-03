@@ -34,7 +34,7 @@ CREATE TABLE risk_metric_calculation_result(
 );
 
 CREATE TABLE dv01_calculation_result(
-    risk_metric_calculation_result_id UUID    PRIMARY KEY REFERENCES risk_metric_calculation_result(id),
+    risk_metric_calculation_result_id UUID    PRIMARY KEY REFERENCES risk_metric_calculation_result(risk_metric_id),
     fair_value_in_rubles              NUMERIC NOT NULL,
     applied_convexity                 NUMERIC NOT NULL,
     applied_modified_duration         NUMERIC NOT NULL
