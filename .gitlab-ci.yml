@@ -1,0 +1,37 @@
+stages:
+  - test
+  - build
+
+variables:
+  DOCKERHUB_USER: kekishev
+  DOCKERHUB_REPOSITORY_NAME: stock-calculator-risk-metric-service
+
+test-job:
+  stage: test
+  image: maven:4.0.0-rc-7-eclipse-temurin-25-noble
+  script:
+    - mvn test
+  only:
+    - merge_requests
+    - main
+
+.docker_template:
+  services:
+    - docker:dind
+  variables:
+    DOCKER_HOST: tcp://docker:2375
+    DOCKER_TLS_CERTDIR: ""
+  before_script:
+    - docker -v
+    - docker info
+    - docker login docker.io -u "$DOCKERHUB_LOGIN" -p "$DOCKERHUB_PASSWORD"
+
+build-job:
+  image: docker:27
+  stage: build
+  extends: .docker_template
+  script:
+    - docker build -t $DOCKERHUB_USER/$DOCKERHUB_REPOSITORY_NAME:latest .
+    - docker push $DOCKERHUB_USER/$DOCKERHUB_REPOSITORY_NAME:latest
+  only:
+    - main
