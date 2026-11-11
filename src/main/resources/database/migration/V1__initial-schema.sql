@@ -20,7 +20,7 @@ CREATE TABLE hypothetical_trade(
 
 CREATE TABLE risk_metric(
     id                    UUID             PRIMARY KEY,
-    hypothetical_trade_id UUID             NOT NULL,
+    hypothetical_trade_id UUID             NOT NULL REFERENCES hypothetical_trade(id),
     type                  risk_metric_type NOT NULL,
 
     CONSTRAINT unique_type_per_hypothetical_trade UNIQUE (type, hypothetical_trade_id)
