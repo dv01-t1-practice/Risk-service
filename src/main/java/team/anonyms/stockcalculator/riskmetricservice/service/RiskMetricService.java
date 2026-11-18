@@ -6,6 +6,7 @@ import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import team.anonyms.stockcalculator.riskmetricservice.dto.service.calculatedriskmetric.Dv01CalculationResultDto;
 import team.anonyms.stockcalculator.riskmetricservice.dto.service.calculatedriskmetric.RiskMetricCalculationResultServiceDto;
+import team.anonyms.stockcalculator.riskmetricservice.dto.service.calculatedriskmetric.RiskMetricResultDetails;
 import team.anonyms.stockcalculator.riskmetricservice.dto.service.hypotheticaltrade.HypotheticalTradeResultServiceDto;
 import team.anonyms.stockcalculator.riskmetricservice.dto.service.hypotheticaltrade.HypotheticalTradeServiceDto;
 import team.anonyms.stockcalculator.riskmetricservice.dto.service.riskmetric.RiskMetricServiceDto;
@@ -22,6 +23,7 @@ import team.anonyms.stockcalculator.riskmetricservice.repository.RiskMetricRepos
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 @RequiredArgsConstructor
@@ -41,43 +43,54 @@ public class RiskMetricService {
     ) {
         HypotheticalTrade hypotheticalTrade = hypotheticalTradeRepository.findById(hypotheticalTradeId);
 
+        if (hypotheticalTrade == null) {
+            throw new EntityNotFoundException("HypotheticalTrade is not found; id=" + hypotheticalTradeId);
+        }
+
         scenarioService.validateUserOnIdor(userId, hypotheticalTrade.getScenario());
 
-        List<RiskMetric> riskMetrics = riskMetricRepository.findAllRiskMetricsByHypotheticalTrade(hypotheticalTrade);
-        // A metric has no result until it is calculated, or if the instrument could not be parsed
-        return riskMetrics.stream()
-                .filter(riskMetric -> riskMetricCalculationResultRepository.findById(riskMetric.getId()) != null)
-                .map(
-                riskMetric -> {
-                    RiskMetricCalculationResult riskMetricCalculationResult =  riskMetricCalculationResultRepository
-                            .findById(riskMetric.getId());
+        // TODO: fix N+1 problem
+        return riskMetricRepository.findAllRiskMetricsByHypotheticalTrade(hypotheticalTrade).stream()
+                .map(this::findResult)
+                .flatMap(Optional::stream)
+                .toList();
+    }
 
-                    // TODO: fix N+1 problem
-                    RiskMetricCalculationResultServiceDto dto = switch (riskMetric.getType()) {
-                        case DV01 -> {
-                            Dv01CalculationResult dv01Dto = dv01CalculationResultRepository.findById(
-                                    riskMetricCalculationResult.getRiskMetricId()
-                            );
+    /**
+     * @return nothing until the risk metric is calculated, or if its instrument could not be parsed
+     */
+    private Optional<HypotheticalTradeResultServiceDto> findResult(RiskMetric riskMetric) {
+        RiskMetricCalculationResult riskMetricCalculationResult = riskMetricCalculationResultRepository
+                .findById(riskMetric.getId());
 
-                            yield new RiskMetricCalculationResultServiceDto(
-                                    riskMetric.getType(),
-                                    riskMetricCalculationResult.getCalculatedRiskMetric(),
-                                    new Dv01CalculationResultDto(
-                                            dv01Dto.getFairValueInRubles(),
-                                            dv01Dto.getAppliedConvexity(),
-                                            dv01Dto.getAppliedModifiedDuration()
-                                    )
-                            );
-                        }
-                    };
+        if (riskMetricCalculationResult == null) {
+            return Optional.empty();
+        }
 
-                    return new HypotheticalTradeResultServiceDto(
-                            riskMetricCalculationResult.getInstrumentSnapshotId(),
-                            riskMetricCalculationResult.getCalculatedAt(),
-                            dto
-                    );
-                }
-        ).toList();
+        RiskMetricResultDetails riskMetricResultDetails = switch (riskMetric.getType()) {
+            case DV01 -> {
+                // Saved with the result in one transaction, so it is missing only if the data is broken
+                Dv01CalculationResult dv01CalculationResult = dv01CalculationResultRepository.findById(
+                        riskMetricCalculationResult.getRiskMetricId()
+                );
+
+                yield dv01CalculationResult == null ? null : new Dv01CalculationResultDto(
+                        dv01CalculationResult.getFairValueInRubles(),
+                        dv01CalculationResult.getAppliedConvexity(),
+                        dv01CalculationResult.getAppliedModifiedDuration()
+                );
+            }
+        };
+
+        return Optional.of(new HypotheticalTradeResultServiceDto(
+                riskMetricCalculationResult.getInstrumentSnapshotId(),
+                riskMetricCalculationResult.getCalculatedAt(),
+                new RiskMetricCalculationResultServiceDto(
+                        riskMetric.getType(),
+                        riskMetricCalculationResult.getCalculatedRiskMetric(),
+                        riskMetricResultDetails
+                )
+        ));
     }
 
     @Transactional
