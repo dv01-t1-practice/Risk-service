@@ -12,8 +12,8 @@ import team.anonyms.stockcalculator.riskmetricservice.dto.controller.hypothetica
 import team.anonyms.stockcalculator.riskmetricservice.dto.controller.scenario.ScenarioResultControllerDto;
 import team.anonyms.stockcalculator.riskmetricservice.mapper.HypotheticalTradeMapper;
 import team.anonyms.stockcalculator.riskmetricservice.mapper.ScenarioMapper;
+import team.anonyms.stockcalculator.riskmetricservice.service.RiskMetricCalculationService;
 import team.anonyms.stockcalculator.riskmetricservice.service.RiskMetricService;
-import team.anonyms.stockcalculator.riskmetricservice.service.kafka.KafkaProducerService;
 
 import java.util.List;
 import java.util.UUID;
@@ -23,7 +23,7 @@ import java.util.UUID;
 @Path("/calculator")
 public class CalculatorController {
     private final RiskMetricService riskMetricService;
-    private final KafkaProducerService kafkaProducerService;
+    private final RiskMetricCalculationService riskMetricCalculationService;
     private final HypotheticalTradeMapper hypotheticalTradeMapper;
     private final ScenarioMapper scenarioMapper;
 
@@ -78,7 +78,7 @@ public class CalculatorController {
                 .addKeyValue("hypotheticalTradeId", hypotheticalTradeId)
                 .log();
 
-        kafkaProducerService.calculateRiskMetricForHypotheticalTrade(userId, hypotheticalTradeId);
+        riskMetricCalculationService.calculateHypotheticalTrade(userId, hypotheticalTradeId);
     }
 
     @POST
@@ -92,7 +92,7 @@ public class CalculatorController {
                 .addKeyValue("scenarioId", scenarioId)
                 .log();
 
-        kafkaProducerService.calculateRiskMetricForScenario(userId, scenarioId);
+        riskMetricCalculationService.calculateScenario(userId, scenarioId);
     }
 
 }

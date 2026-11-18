@@ -12,9 +12,9 @@ import team.anonyms.stockcalculator.riskmetricservice.entity.RiskMetric;
 import team.anonyms.stockcalculator.riskmetricservice.entity.Scenario;
 import team.anonyms.stockcalculator.riskmetricservice.repository.HypotheticalTradeRepository;
 import team.anonyms.stockcalculator.riskmetricservice.repository.RiskMetricRepository;
-import team.anonyms.stockcalculator.riskmetricservice.repository.ScenarioRepository;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
 @RequiredArgsConstructor
@@ -22,7 +22,6 @@ import java.util.UUID;
 public class HypotheticalTradeService {
     private final ScenarioService scenarioService;
     private final HypotheticalTradeRepository hypotheticalTradeRepository;
-    private final ScenarioRepository scenarioRepository;
     private final RiskMetricRepository riskMetricRepository;
 
     @Transactional
@@ -37,30 +36,32 @@ public class HypotheticalTradeService {
                         hypotheticalTrade.getId(),
                         hypotheticalTrade.getIsin(),
                         hypotheticalTrade.getPositionSize(),
-                        riskMetricRepository.findAllRiskMetricsByHypotheticalTrade(hypotheticalTrade).stream().map(RiskMetric::getType).toList()
+                        riskMetricRepository.findAllRiskMetricsByHypotheticalTrade(hypotheticalTrade).stream().map(RiskMetric::getType).toList(),
+                        hypotheticalTrade.getCalculationStatus(),
+                        hypotheticalTrade.getCalculationError()
                 )
         ).toList();
     }
 
     @Transactional
     public void createHypotheticalTrade(UUID userId, UUID scenarioId, HypotheticalTradeToCreateServiceDto dto) {
+        Scenario scenario = scenarioService.validateUserOnIdorAndReturnScenario(userId, scenarioId);
+        scenarioService.lockScenario(scenario);
+
         HypotheticalTrade hypotheticalTrade = HypotheticalTrade.builder()
-                .scenario(scenarioService.validateUserOnIdorAndReturnScenario(userId, scenarioId))
+                .scenario(scenario)
                 .isin(dto.isin())
                 .positionSize(dto.positionSize())
                 .build();
 
         hypotheticalTradeRepository.persist(hypotheticalTrade);
 
-        // TODO: fix NPE
-        dto.riskMetrics().forEach(
-                riskMetric -> riskMetricRepository.persist(
-                        RiskMetric.builder()
-                                .hypotheticalTrade(hypotheticalTrade)
-                                .type(riskMetric)
-                                .build()
-                )
-        );
+        if (dto.riskMetrics() != null) {
+            riskMetricRepository.persist(dto.riskMetrics(), hypotheticalTrade);
+        }
+
+        // The new trade is not calculated yet
+        scenarioService.refreshStatus(scenario);
     }
 
     @Transactional
@@ -75,17 +76,19 @@ public class HypotheticalTradeService {
                 dto.ownerId(),
                 hypotheticalTradeToUpdate.getScenario().getId()
         );
+        scenarioService.lockScenario(scenario);
+        // Its calculation status may have been changed before the lock
+        hypotheticalTradeRepository.getEntityManager().refresh(hypotheticalTradeToUpdate);
 
-        if (!dto.isin().equals(hypotheticalTradeToUpdate.getIsin()) ||
-                !dto.positionSize().equals(hypotheticalTradeToUpdate.getPositionSize())) {
-            scenario.setStatus(Scenario.ScenarioStatus.CREATED);
+        if (!Objects.equals(dto.isin(), hypotheticalTradeToUpdate.getIsin()) ||
+                !Objects.equals(dto.positionSize(), hypotheticalTradeToUpdate.getPositionSize())) {
+            hypotheticalTradeToUpdate.markCreated();
         }
 
         hypotheticalTradeToUpdate.setIsin(dto.isin());
         hypotheticalTradeToUpdate.setPositionSize(dto.positionSize());
 
-        hypotheticalTradeRepository.persist(hypotheticalTradeToUpdate);
-        scenarioRepository.persist(scenario);
+        scenarioService.refreshStatus(scenario);
     }
 
     @Transactional
@@ -96,8 +99,16 @@ public class HypotheticalTradeService {
             throw new EntityNotFoundException("HypotheticalTrade is not found; id=" + hypotheticalTradeId);
         }
 
-        scenarioService.validateUserOnIdorAndReturnScenario(userId, hypotheticalTradeToDelete.getScenario().getId());
+        Scenario scenario = scenarioService.validateUserOnIdorAndReturnScenario(
+                userId,
+                hypotheticalTradeToDelete.getScenario().getId()
+        );
+        scenarioService.lockScenario(scenario);
 
+        riskMetricRepository.deleteAllByHypotheticalTrade(hypotheticalTradeToDelete);
         hypotheticalTradeRepository.delete(hypotheticalTradeToDelete);
+
+        // E.g. the scenario is calculated if only the deleted trade has been waiting for parsing
+        scenarioService.refreshStatus(scenario);
     }
 }

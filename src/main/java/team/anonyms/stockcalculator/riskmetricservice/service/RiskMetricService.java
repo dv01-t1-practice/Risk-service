@@ -1,6 +1,7 @@
 package team.anonyms.stockcalculator.riskmetricservice.service;
 
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.persistence.EntityNotFoundException;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import team.anonyms.stockcalculator.riskmetricservice.dto.service.calculatedriskmetric.Dv01CalculationResultDto;
@@ -12,6 +13,7 @@ import team.anonyms.stockcalculator.riskmetricservice.dto.service.scenario.Scena
 import team.anonyms.stockcalculator.riskmetricservice.entity.HypotheticalTrade;
 import team.anonyms.stockcalculator.riskmetricservice.entity.RiskMetric;
 import team.anonyms.stockcalculator.riskmetricservice.entity.RiskMetricCalculationResult;
+import team.anonyms.stockcalculator.riskmetricservice.entity.Scenario;
 import team.anonyms.stockcalculator.riskmetricservice.entity.riskmetric.Dv01CalculationResult;
 import team.anonyms.stockcalculator.riskmetricservice.repository.riskmetric.Dv01CalculationResultRepository;
 import team.anonyms.stockcalculator.riskmetricservice.repository.HypotheticalTradeRepository;
@@ -42,7 +44,10 @@ public class RiskMetricService {
         scenarioService.validateUserOnIdor(userId, hypotheticalTrade.getScenario());
 
         List<RiskMetric> riskMetrics = riskMetricRepository.findAllRiskMetricsByHypotheticalTrade(hypotheticalTrade);
-        return riskMetrics.stream().map(
+        // A metric has no result until it is calculated, or if the instrument could not be parsed
+        return riskMetrics.stream()
+                .filter(riskMetric -> riskMetricCalculationResultRepository.findById(riskMetric.getId()) != null)
+                .map(
                 riskMetric -> {
                     RiskMetricCalculationResult riskMetricCalculationResult =  riskMetricCalculationResultRepository
                             .findById(riskMetric.getId());
@@ -103,7 +108,17 @@ public class RiskMetricService {
             List<RiskMetric.Type> riskMetricsToUpdate
     ) {
         HypotheticalTrade hypotheticalTrade = hypotheticalTradeRepository.findById(hypotheticalTradeId);
-        scenarioService.validateUserOnIdor(userId, hypotheticalTrade.getScenario());
+
+        if (hypotheticalTrade == null) {
+            throw new EntityNotFoundException("HypotheticalTrade is not found; id=" + hypotheticalTradeId);
+        }
+
+        Scenario scenario = hypotheticalTrade.getScenario();
+        scenarioService.validateUserOnIdor(userId, scenario);
+        scenarioService.lockScenario(scenario);
+        // Its calculation status may have been changed before the lock
+        hypotheticalTradeRepository.getEntityManager().refresh(hypotheticalTrade);
+
         List<RiskMetric> riskMetrics = riskMetricRepository.findAllRiskMetricsByHypotheticalTrade(hypotheticalTrade);
 
         List<RiskMetric> riskMetricsAlreadyExisted = new ArrayList<>(
@@ -128,8 +143,14 @@ public class RiskMetricService {
                 )
                 .toList();
 
-        riskMetricRepository.delete(riskMetricsToDelete);
+        riskMetricRepository.deleteWithResults(riskMetricsToDelete);
         List<RiskMetric> riskMetricsCreated = riskMetricRepository.persist(riskMetricsToCreate, hypotheticalTrade);
+
+        if (!riskMetricsCreated.isEmpty()) {
+            // New risk metrics are not calculated yet
+            hypotheticalTrade.markCreated();
+            scenarioService.refreshStatus(scenario);
+        }
 
         riskMetricsAlreadyExisted.addAll(riskMetricsCreated);
 

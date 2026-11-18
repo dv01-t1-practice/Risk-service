@@ -15,8 +15,11 @@ quarkus:
     schema-management:
       strategy: validate
   redis:
+    # Latest snapshots of instruments
     hosts: ${REDIS_URL:redis://redis:6380}
     password: ${REDIS_PASSWORD:secret}
+    # Redis is only a cache: without it snapshots are requested from the parsing service
+    timeout: 2S
   flyway:
     migrate-at-start: true
     locations: classpath:database/migration
@@ -26,6 +29,13 @@ quarkus:
     category:
       "io.quarkus.category":
         level: INFO
+
+risk:
+  # A snapshot of an instrument is reused for calculations within this time after it is taken: the same window as
+  # parsing.instrument-snapshot-ttl of the parsing service
+  instrument-snapshot-ttl: PT15M
+  # A hypothetical trade waiting for its snapshot longer than this is marked as FAILED; a late snapshot is still used
+  parsing-timeout: PT10M
 
 kafka:
   bootstrap:
