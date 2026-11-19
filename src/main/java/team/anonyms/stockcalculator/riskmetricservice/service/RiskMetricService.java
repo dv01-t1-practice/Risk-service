@@ -95,23 +95,26 @@ public class RiskMetricService {
 
     @Transactional
     public ScenarioResultServiceDto getAllResultsByScenarioId(UUID userId, UUID scenarioId) {
-        scenarioService.validateUserOnIdorAndReturnScenario(userId, scenarioId);
+        Scenario scenario = scenarioService.validateUserOnIdorAndReturnScenario(userId, scenarioId);
         List<HypotheticalTradeServiceDto> hypotheticalTradeServiceDtos = hypotheticalTradeService
                 .getAllHypotheticalTradesByScenarioId(userId, scenarioId);
 
         List<ScenarioResultServiceDto.RiskMetricResultsForHypotheticalTradeServiceDto> serviceTradeResults = new
                 ArrayList<>();
 
+        // Statuses are returned with the results: without them a FAILED trade looks the same as one still PARSING
         hypotheticalTradeServiceDtos.forEach(
                 hypotheticalTrade -> serviceTradeResults.add(
                         new ScenarioResultServiceDto.RiskMetricResultsForHypotheticalTradeServiceDto(
                                 hypotheticalTrade.id(),
+                                hypotheticalTrade.calculationStatus(),
+                                hypotheticalTrade.calculationError(),
                                 getAllResultsByHypotheticalTradeId(userId, hypotheticalTrade.id())
                         )
                 )
         );
 
-        return new ScenarioResultServiceDto(scenarioId, serviceTradeResults);
+        return new ScenarioResultServiceDto(scenarioId, scenario.getStatus(), serviceTradeResults);
     }
 
     @Transactional
