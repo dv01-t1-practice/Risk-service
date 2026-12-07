@@ -31,9 +31,10 @@ quarkus:
         level: INFO
 
 risk:
-  # A snapshot of an instrument is reused for calculations within this time after it is taken: the same window as
-  # parsing.instrument-snapshot-ttl of the parsing service
-  instrument-snapshot-ttl: PT15M
+  # A snapshot of an instrument is cached in Redis and reused for calculations till the end of the day window it is
+  # taken in: from 00:00 till 24:00 of this time zone (GMT+3), the same windows as parsing.snapshot-window-zone of the
+  # parsing service has
+  snapshot-window-zone: Europe/Moscow
   # A hypothetical trade waiting for its snapshot longer than this is marked as FAILED; a late snapshot is still used
   parsing-timeout: PT10M
 

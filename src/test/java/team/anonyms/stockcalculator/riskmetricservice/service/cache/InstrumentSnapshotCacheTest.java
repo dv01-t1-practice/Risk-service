@@ -4,25 +4,38 @@ import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.time.ZoneId;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class InstrumentSnapshotCacheTest {
-    private static final Duration TTL = Duration.ofMinutes(15);
-    private static final Instant NOW = Instant.parse("2026-11-17T12:00:00Z");
+    private static final ZoneId MOSCOW = ZoneId.of("Europe/Moscow");
+    /**
+     * 2026-12-07 15:00 GMT+3: the window lasts till 2026-12-08 00:00 GMT+3, 9 hours more
+     */
+    private static final Instant NOW = Instant.parse("2026-12-07T12:00:00Z");
 
     @Test
-    void snapshotIsKeptForTheRestOfItsTimeToLive() {
+    void snapshotIsKeptTillTheEndOfItsWindow() {
+        // Taken at 10:00 and at 00:00 GMT+3 of the same day
         assertEquals(
-                Duration.ofMinutes(5),
-                InstrumentSnapshotCache.remainingTtl(NOW.minus(Duration.ofMinutes(10)), NOW, TTL)
+                Duration.ofHours(9),
+                InstrumentSnapshotCache.remainingTtl(Instant.parse("2026-12-07T07:00:00Z"), NOW, MOSCOW)
+        );
+        assertEquals(
+                Duration.ofHours(9),
+                InstrumentSnapshotCache.remainingTtl(Instant.parse("2026-12-06T21:00:00Z"), NOW, MOSCOW)
         );
     }
 
     @Test
-    void outdatedSnapshotIsNotKept() {
-        assertEquals(Duration.ZERO, InstrumentSnapshotCache.remainingTtl(NOW.minus(Duration.ofMinutes(20)), NOW, TTL));
-        assertEquals(Duration.ZERO, InstrumentSnapshotCache.remainingTtl(null, NOW, TTL));
+    void snapshotOfPreviousWindowIsNotKept() {
+        // Taken at 23:59 GMT+3 of the previous day: windows are fixed, not floating
+        assertEquals(
+                Duration.ZERO,
+                InstrumentSnapshotCache.remainingTtl(Instant.parse("2026-12-06T20:59:00Z"), NOW, MOSCOW)
+        );
+        assertEquals(Duration.ZERO, InstrumentSnapshotCache.remainingTtl(null, NOW, MOSCOW));
     }
 
     @Test

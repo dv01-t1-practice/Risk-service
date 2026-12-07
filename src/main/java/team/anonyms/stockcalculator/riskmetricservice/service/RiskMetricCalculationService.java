@@ -28,7 +28,7 @@ import java.util.UUID;
 /**
  * Calculates risk metrics of hypothetical trades and keeps calculation statuses of trades and scenarios:
  * <ol>
- *     <li>a trade whose instrument has a fresh snapshot in Redis is calculated at once;</li>
+ *     <li>a trade whose instrument has a snapshot of the current day window in Redis is calculated at once;</li>
  *     <li>otherwise the snapshot is requested from the parsing service, and the trade and its scenario are PARSING;</li>
  *     <li>when the parsing service answers, the trade is CALCULATED or FAILED. The scenario is CALCULATED when none of
  *     its trades is PARSING or CREATED.</li>
