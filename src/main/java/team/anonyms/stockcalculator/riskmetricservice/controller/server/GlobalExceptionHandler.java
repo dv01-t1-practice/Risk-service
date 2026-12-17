@@ -16,6 +16,7 @@ import org.jboss.resteasy.reactive.server.ServerExceptionMapper;
 import team.anonyms.stockcalculator.riskmetricservice.dto.controller.ErrorMessage;
 import team.anonyms.stockcalculator.riskmetricservice.exception.EntityAlreadyExistsException;
 import team.anonyms.stockcalculator.riskmetricservice.exception.IdorException;
+import team.anonyms.stockcalculator.riskmetricservice.exception.InvalidInputException;
 
 import java.util.Objects;
 import java.util.UUID;
@@ -54,6 +55,21 @@ public class GlobalExceptionHandler {
                 e.getMessage(),
                 "Please, try to change the fields of the entity"
         ).build();
+    }
+
+    /**
+     * Input a user can fix, e.g. an ISIN with a typo or a position size of 0
+     */
+    @ServerExceptionMapper(InvalidInputException.class)
+    public RestResponse<ErrorMessage> handleInvalidInputException(InvalidInputException e, HttpServerRequest request) {
+        log.atWarn()
+                .setMessage("Input of the request is not valid")
+                .addKeyValue("method", request.method())
+                .addKeyValue("path", request.path())
+                .addKeyValue("reason", e.getMessage())
+                .log();
+
+        return error(Response.Status.BAD_REQUEST, e.getMessage(), e.getProbableSolution()).build();
     }
 
     @ServerExceptionMapper(IdorException.class)

@@ -11,6 +11,7 @@ import team.anonyms.stockcalculator.riskmetricservice.dto.controller.riskmetric.
 import team.anonyms.stockcalculator.riskmetricservice.entity.RiskMetric;
 import team.anonyms.stockcalculator.riskmetricservice.mapper.RiskMetricMapper;
 import team.anonyms.stockcalculator.riskmetricservice.service.RiskMetricService;
+import team.anonyms.stockcalculator.riskmetricservice.validation.InputValidator;
 
 import java.util.List;
 import java.util.UUID;
@@ -33,14 +34,15 @@ public class RiskMetricController {
                 .setMessage("API endpoint is called")
                 .addKeyValue("API endpoint", "PUT /risk-metric?hypotheticalTradeId=")
                 .addKeyValue("userId", userId)
+                .addKeyValue("hypotheticalTradeId", hypotheticalTradeId)
                 .addKeyValue("riskMetricsToUpdate", rickMetricsToUpdate)
                 .log();
 
         return riskMetricMapper.riskMetricListServiceToControllerDto(
                 riskMetricService.updateRiskMetricsByHypotheticalTradeId(
                         userId,
-                        hypotheticalTradeId,
-                        rickMetricsToUpdate
+                        InputValidator.requireQueryId(hypotheticalTradeId, "hypotheticalTradeId"),
+                        InputValidator.riskMetricsToUpdate(rickMetricsToUpdate)
                 )
         );
     }

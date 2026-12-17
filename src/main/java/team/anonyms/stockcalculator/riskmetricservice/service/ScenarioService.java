@@ -172,6 +172,14 @@ public class ScenarioService {
     public void updateScenario(ScenarioToUpdateServiceDto dto) {
         Scenario scenarioToUpdate = validateUserOnIdorAndReturnScenario(dto.ownerId(), dto.scenarioId());
 
+        // Names are unique per owner: without the check the database rejects the name with 500
+        Optional<Scenario> scenarioWithName = scenarioRepository.findScenarioByNameAndOwnerId(dto.name(), dto.ownerId());
+        if (scenarioWithName.isPresent() && !scenarioWithName.get().getId().equals(scenarioToUpdate.getId())) {
+            throw new EntityAlreadyExistsException(
+                    "Scenario with that name already exists; name=" + dto.name() + "; ownerId=" + dto.ownerId()
+            );
+        }
+
         scenarioToUpdate.setName(dto.name());
         scenarioRepository.persist(scenarioToUpdate);
     }

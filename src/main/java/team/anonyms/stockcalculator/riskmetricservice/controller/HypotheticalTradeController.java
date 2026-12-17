@@ -10,6 +10,7 @@ import team.anonyms.stockcalculator.riskmetricservice.dto.controller.hypothetica
 import team.anonyms.stockcalculator.riskmetricservice.dto.controller.hypotheticaltrade.HypotheticalTradeToUpdateControllerDto;
 import team.anonyms.stockcalculator.riskmetricservice.mapper.HypotheticalTradeMapper;
 import team.anonyms.stockcalculator.riskmetricservice.service.HypotheticalTradeService;
+import team.anonyms.stockcalculator.riskmetricservice.validation.InputValidator;
 
 import java.util.List;
 import java.util.UUID;
@@ -33,7 +34,10 @@ public class HypotheticalTradeController {
                 .addKeyValue("scenarioId", scenarioId)
                 .log();
 
-        return hypotheticalTradeService.getAllHypotheticalTradesByScenarioId(userId, scenarioId)
+        return hypotheticalTradeService.getAllHypotheticalTradesByScenarioId(
+                        userId,
+                        InputValidator.requireQueryId(scenarioId, "scenarioId")
+                )
                 .stream().map(hypotheticalTradeMapper::hypotheticalTradeServiceToControllerDto).toList();
     }
 
@@ -54,8 +58,8 @@ public class HypotheticalTradeController {
 
         hypotheticalTradeService.createHypotheticalTrade(
                 userId,
-                scenarioId,
-                hypotheticalTradeMapper.hypotheticalTradeToCreateControllerToServiceDto(dto)
+                InputValidator.requireQueryId(scenarioId, "scenarioId"),
+                hypotheticalTradeMapper.hypotheticalTradeToCreateControllerToServiceDto(InputValidator.tradeToCreate(dto))
         );
     }
 
@@ -73,7 +77,10 @@ public class HypotheticalTradeController {
                 .log();
 
         hypotheticalTradeService.updateHypotheticalTrade(
-                hypotheticalTradeMapper.hypotheticalTradeToUpdateControllerToServiceDto(userId, dto)
+                hypotheticalTradeMapper.hypotheticalTradeToUpdateControllerToServiceDto(
+                        userId,
+                        InputValidator.tradeToUpdate(dto)
+                )
         );
     }
 
@@ -87,6 +94,9 @@ public class HypotheticalTradeController {
                 .addKeyValue("hypotheticalTradeId", hypotheticalTradeId)
                 .log();
 
-        hypotheticalTradeService.deleteHypotheticalTrade(userId, hypotheticalTradeId);
+        hypotheticalTradeService.deleteHypotheticalTrade(
+                userId,
+                InputValidator.requireQueryId(hypotheticalTradeId, "hypotheticalTradeId")
+        );
     }
 }

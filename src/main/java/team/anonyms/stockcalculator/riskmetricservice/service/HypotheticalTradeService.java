@@ -12,6 +12,7 @@ import team.anonyms.stockcalculator.riskmetricservice.entity.RiskMetric;
 import team.anonyms.stockcalculator.riskmetricservice.entity.Scenario;
 import team.anonyms.stockcalculator.riskmetricservice.repository.HypotheticalTradeRepository;
 import team.anonyms.stockcalculator.riskmetricservice.repository.RiskMetricRepository;
+import team.anonyms.stockcalculator.riskmetricservice.validation.Isin;
 
 import java.util.List;
 import java.util.Objects;
@@ -80,7 +81,8 @@ public class HypotheticalTradeService {
         // Its calculation status may have been changed before the lock
         hypotheticalTradeRepository.getEntityManager().refresh(hypotheticalTradeToUpdate);
 
-        if (!Objects.equals(dto.isin(), hypotheticalTradeToUpdate.getIsin()) ||
+        // Trades created before ISINs were normalized may have them in lower case: it is the same instrument
+        if (!Isin.normalize(dto.isin()).equals(Isin.normalize(hypotheticalTradeToUpdate.getIsin())) ||
                 !Objects.equals(dto.positionSize(), hypotheticalTradeToUpdate.getPositionSize())) {
             hypotheticalTradeToUpdate.markCreated();
         }

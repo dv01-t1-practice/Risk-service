@@ -1,6 +1,5 @@
 package team.anonyms.stockcalculator.riskmetricservice.controller;
 
-import jakarta.ws.rs.BadRequestException;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.HeaderParam;
 import jakarta.ws.rs.POST;
@@ -15,6 +14,7 @@ import team.anonyms.stockcalculator.riskmetricservice.mapper.HypotheticalTradeMa
 import team.anonyms.stockcalculator.riskmetricservice.mapper.ScenarioMapper;
 import team.anonyms.stockcalculator.riskmetricservice.service.RiskMetricCalculationService;
 import team.anonyms.stockcalculator.riskmetricservice.service.RiskMetricService;
+import team.anonyms.stockcalculator.riskmetricservice.validation.InputValidator;
 
 import java.util.List;
 import java.util.UUID;
@@ -81,7 +81,7 @@ public class CalculatorController {
 
         riskMetricCalculationService.calculateHypotheticalTrade(
                 userId,
-                requireIdInBody(hypotheticalTradeId, "hypotheticalTradeId")
+                InputValidator.requireIdInBody(hypotheticalTradeId, "hypotheticalTradeId")
         );
     }
 
@@ -96,19 +96,6 @@ public class CalculatorController {
                 .addKeyValue("scenarioId", scenarioId)
                 .log();
 
-        riskMetricCalculationService.calculateScenario(userId, requireIdInBody(scenarioId, "scenarioId"));
-    }
-
-    /**
-     * @throws BadRequestException if the body is empty or null: the ID is the whole body, as a JSON string
-     */
-    private static UUID requireIdInBody(UUID id, String name) {
-        if (id == null) {
-            throw new BadRequestException(
-                    "Body must be " + name + " as a JSON string, e.g. \"3fa85f64-5717-4562-b3fc-2c963f66afa6\""
-            );
-        }
-
-        return id;
+        riskMetricCalculationService.calculateScenario(userId, InputValidator.requireIdInBody(scenarioId, "scenarioId"));
     }
 }
