@@ -1,4 +1,5 @@
 CREATE TYPE scenario_status AS ENUM ('CREATED', 'PARSING', 'CALCULATED');
+CREATE TYPE calculation_status AS ENUM ('CREATED', 'PARSING', 'CALCULATED', 'FAILED');
 CREATE TYPE risk_metric_type AS ENUM ('DV01');
 
 CREATE TABLE scenario(
@@ -12,11 +13,17 @@ CREATE TABLE scenario(
 );
 
 CREATE TABLE hypothetical_trade(
-    id            UUID    PRIMARY KEY,
-    scenario_id   UUID    NOT NULL REFERENCES scenario(id),
-    isin          VARCHAR NOT NULL,
-    position_size INTEGER NOT NULL
+    id                   UUID               PRIMARY KEY,
+    scenario_id          UUID               NOT NULL REFERENCES scenario(id),
+    isin                 VARCHAR            NOT NULL,
+    position_size        INTEGER            NOT NULL,
+    calculation_status   calculation_status NOT NULL DEFAULT 'CREATED',
+    calculation_error    VARCHAR,
+    parsing_requested_at TIMESTAMPTZ
 );
+
+CREATE INDEX hypothetical_trade_parsing_idx ON hypothetical_trade (parsing_requested_at)
+    WHERE calculation_status = 'PARSING';
 
 CREATE TABLE risk_metric(
     id                    UUID             PRIMARY KEY,

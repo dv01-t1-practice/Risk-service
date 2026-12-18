@@ -2,113 +2,107 @@ package team.anonyms.stockcalculator.riskmetricservice.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.persistence.EntityNotFoundException;
-import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import team.anonyms.stockcalculator.riskmetricservice.dto.service.instrumentdetails.BondDetails;
 import team.anonyms.stockcalculator.riskmetricservice.dto.service.kafka.ParsingResult;
 import team.anonyms.stockcalculator.riskmetricservice.entity.HypotheticalTrade;
 import team.anonyms.stockcalculator.riskmetricservice.entity.RiskMetric;
 import team.anonyms.stockcalculator.riskmetricservice.entity.RiskMetricCalculationResult;
 import team.anonyms.stockcalculator.riskmetricservice.entity.riskmetric.Dv01CalculationResult;
-import team.anonyms.stockcalculator.riskmetricservice.repository.*;
+import team.anonyms.stockcalculator.riskmetricservice.repository.RiskMetricCalculationResultRepository;
+import team.anonyms.stockcalculator.riskmetricservice.repository.RiskMetricRepository;
 import team.anonyms.stockcalculator.riskmetricservice.repository.riskmetric.Dv01CalculationResultRepository;
+import team.anonyms.stockcalculator.riskmetricservice.service.calculator.BondAnalytics;
+import team.anonyms.stockcalculator.riskmetricservice.service.calculator.BondRiskFigures;
 
-import java.math.BigDecimal;
-import java.math.RoundingMode;
+import java.time.Instant;
 
+@Slf4j
 @RequiredArgsConstructor
 @ApplicationScoped
 public class CalculatorService {
     private final RiskMetricCalculationResultRepository riskMetricCalculationResultRepository;
     private final Dv01CalculationResultRepository dv01CalculationResultRepository;
-    private final ScenarioRepository scenarioRepository;
-    private final HypotheticalTradeRepository hypotheticalTradeRepository;
     private final RiskMetricRepository riskMetricRepository;
     private final ObjectMapper objectMapper;
 
-    @Transactional
-    public void calculateRiskMetric(ParsingResult parsingResult) {
-        switch (parsingResult.instrumentType()) {
-            case "BOND" -> calculateRiskMetricForBond(parsingResult);
-            default -> throw new IllegalArgumentException(
-                    "This type of stocks is not supported; type=" + parsingResult.instrumentType()
-            );
+    /**
+     * Calculates and saves all risk metrics requested for the hypothetical trade. Must be called in a transaction.
+     *
+     * @throws RuntimeException if risk metrics cannot be calculated for the instrument, e.g. it is not a bond or has
+     * no price; nothing is saved then
+     */
+    public void calculateRiskMetrics(
+            HypotheticalTrade hypotheticalTrade,
+            ParsingResult.InstrumentSnapshot instrumentSnapshot
+    ) {
+        for (RiskMetric riskMetric : riskMetricRepository.findAllRiskMetricsByHypotheticalTrade(hypotheticalTrade)) {
+            switch (riskMetric.getType()) {
+                case DV01 -> calculateDv01(hypotheticalTrade, riskMetric, instrumentSnapshot);
+            }
         }
     }
 
-    private void calculateRiskMetricForBond(ParsingResult parsingResult) {
-        HypotheticalTrade hypotheticalTrade = hypotheticalTradeRepository.findByIsinAndScenario(
-                parsingResult.isin(),
-                scenarioRepository.findById(parsingResult.scenarioId())
-        );
-
-        switch (parsingResult.riskMetric()) {
-            case RiskMetric.Type.DV01 -> calculateDv01ForBond(hypotheticalTrade, parsingResult);
-            default -> throw new IllegalArgumentException(
-                    "Unknown risk metric type was requested; type=" + parsingResult.riskMetric()
+    private void calculateDv01(
+            HypotheticalTrade hypotheticalTrade,
+            RiskMetric riskMetric,
+            ParsingResult.InstrumentSnapshot instrumentSnapshot
+    ) {
+        // Calculated before anything is saved
+        BondRiskFigures figures = switch (instrumentSnapshot.instrumentType()) {
+            case "BOND" -> BondAnalytics.calculate(
+                    objectMapper.convertValue(instrumentSnapshot.instrumentDetails(), BondDetails.class),
+                    hypotheticalTrade.getPositionSize()
             );
-        }
-    }
+            case null, default -> throw new IllegalArgumentException(
+                    "DV01 can be calculated only for bonds; type=" + instrumentSnapshot.instrumentType()
+            );
+        };
 
-    // TODO: refactor
-    private void calculateDv01ForBond(HypotheticalTrade hypotheticalTrade, ParsingResult parsingResult) {
-        BondDetails bondDetails = objectMapper.convertValue(parsingResult.instrumentDetails(), BondDetails.class);
-
-        RiskMetric riskMetric = riskMetricRepository.findAllRiskMetricsByHypotheticalTrade(hypotheticalTrade).stream()
-                .filter(metric -> metric.getType().equals(RiskMetric.Type.DV01)).findAny().orElseThrow(
-                        () -> new EntityNotFoundException("riskMetric is not found; type=DV01")
-                );
-
-        BigDecimal pDirty = parsingResult.nominalPrice().multiply(parsingResult.cleanPrice())
-                .divide(new BigDecimal(100), RoundingMode.HALF_UP)
-                .multiply(parsingResult.currencyRateToRub())
-                .add(bondDetails.accruedCouponIncome());
-
-        BigDecimal currentFairValue = new BigDecimal(hypotheticalTrade.getPositionSize()).multiply(pDirty);
-        BigDecimal firstBp = new BigDecimal("0.0001");
-        BigDecimal appliedDuration = bondDetails.modifiedDuration().negate().multiply(firstBp);
-        BigDecimal firstBpSquared = firstBp.multiply(firstBp);
-        BigDecimal appliedConvexity = new BigDecimal("0.5").multiply(bondDetails.convexity()).multiply(firstBpSquared);
-        BigDecimal dv01 = currentFairValue.multiply(appliedDuration.add(appliedConvexity));
+        Instant calculatedAt = Instant.now();
 
         RiskMetricCalculationResult result = riskMetricCalculationResultRepository.findById(riskMetric.getId());
-
         if (result == null) {
-            RiskMetricCalculationResult riskMetricCalculationResult = RiskMetricCalculationResult.builder()
-                    .instrumentSnapshotId(parsingResult.instrumentSnapshotId())
-                    .calculatedRiskMetric(dv01)
+            result = RiskMetricCalculationResult.builder()
+                    .instrumentSnapshotId(instrumentSnapshot.id())
+                    .calculatedRiskMetric(figures.dv01())
+                    .calculatedAt(calculatedAt)
                     .riskMetric(riskMetric)
                     .build();
-
-            riskMetricCalculationResultRepository.persist(riskMetricCalculationResult);
-
-            dv01CalculationResultRepository.persist(
-                    Dv01CalculationResult.builder()
-                            .fairValueInRubles(currentFairValue)
-                            .appliedConvexity(appliedConvexity)
-                            .appliedModifiedDuration(appliedDuration)
-                            .riskMetricCalculationResult(riskMetricCalculationResult)
-                            .build()
-            );
-
-            return;
+            riskMetricCalculationResultRepository.persist(result);
+        } else {
+            result.setInstrumentSnapshotId(instrumentSnapshot.id());
+            result.setCalculatedRiskMetric(figures.dv01());
+            result.setCalculatedAt(calculatedAt);
         }
 
-        result.setInstrumentSnapshotId(parsingResult.instrumentSnapshotId());
-        result.setCalculatedRiskMetric(dv01);
-        result.setRiskMetric(riskMetric);
+        Dv01CalculationResult dv01Result = dv01CalculationResultRepository.findById(result.getRiskMetricId());
+        if (dv01Result == null) {
+            dv01CalculationResultRepository.persist(
+                    Dv01CalculationResult.builder()
+                            .fairValueInRubles(figures.fairValueInRubles())
+                            .appliedConvexity(figures.convexity())
+                            .appliedModifiedDuration(figures.modifiedDuration())
+                            .riskMetricCalculationResult(result)
+                            .build()
+            );
+        } else {
+            dv01Result.setFairValueInRubles(figures.fairValueInRubles());
+            dv01Result.setAppliedConvexity(figures.convexity());
+            dv01Result.setAppliedModifiedDuration(figures.modifiedDuration());
+        }
 
-        Dv01CalculationResult dv01Result = dv01CalculationResultRepository.findById(
-                result.getRiskMetricId()
-        );
-
-        dv01Result.setFairValueInRubles(currentFairValue);
-        dv01Result.setAppliedConvexity(appliedConvexity);
-        dv01Result.setAppliedModifiedDuration(appliedDuration);
-
-
-        riskMetricCalculationResultRepository.persist(result);
-        dv01CalculationResultRepository.persist(dv01Result);
+        log.atInfo()
+                .setMessage("DV01 is calculated")
+                .addKeyValue("hypotheticalTradeId", hypotheticalTrade.getId())
+                .addKeyValue("isin", hypotheticalTrade.getIsin())
+                .addKeyValue("instrumentSnapshotId", instrumentSnapshot.id())
+                .addKeyValue("quantity", hypotheticalTrade.getPositionSize())
+                .addKeyValue("fairValueInRubles", figures.fairValueInRubles())
+                .addKeyValue("modifiedDuration", figures.modifiedDuration())
+                .addKeyValue("convexity", figures.convexity())
+                .addKeyValue("dv01", figures.dv01())
+                .log();
     }
 }

@@ -12,8 +12,9 @@ import team.anonyms.stockcalculator.riskmetricservice.dto.controller.hypothetica
 import team.anonyms.stockcalculator.riskmetricservice.dto.controller.scenario.ScenarioResultControllerDto;
 import team.anonyms.stockcalculator.riskmetricservice.mapper.HypotheticalTradeMapper;
 import team.anonyms.stockcalculator.riskmetricservice.mapper.ScenarioMapper;
+import team.anonyms.stockcalculator.riskmetricservice.service.RiskMetricCalculationService;
 import team.anonyms.stockcalculator.riskmetricservice.service.RiskMetricService;
-import team.anonyms.stockcalculator.riskmetricservice.service.kafka.KafkaProducerService;
+import team.anonyms.stockcalculator.riskmetricservice.validation.InputValidator;
 
 import java.util.List;
 import java.util.UUID;
@@ -23,7 +24,7 @@ import java.util.UUID;
 @Path("/calculator")
 public class CalculatorController {
     private final RiskMetricService riskMetricService;
-    private final KafkaProducerService kafkaProducerService;
+    private final RiskMetricCalculationService riskMetricCalculationService;
     private final HypotheticalTradeMapper hypotheticalTradeMapper;
     private final ScenarioMapper scenarioMapper;
 
@@ -36,7 +37,7 @@ public class CalculatorController {
     ) {
         log.atInfo()
                 .setMessage("API endpoint is called")
-                .addKeyValue("API endpoint", "GET /hypothetical-trade/result?scenarioId=")
+                .addKeyValue("API endpoint", "GET /calculator/result/risk-metric/scenario/{scenarioId}")
                 .addKeyValue("userId", userId)
                 .addKeyValue("scenarioId", scenarioId)
                 .log();
@@ -55,9 +56,9 @@ public class CalculatorController {
     ) {
         log.atInfo()
                 .setMessage("API endpoint is called")
-                .addKeyValue("API endpoint", "GET /hypothetical-trade/result?hypotheticalTradeId=")
+                .addKeyValue("API endpoint", "GET /calculator/result/risk-metric/hypothetical-trade/{hypotheticalTradeId}")
                 .addKeyValue("userId", userId)
-                .addKeyValue("scenarioId", hypotheticalTradeId)
+                .addKeyValue("hypotheticalTradeId", hypotheticalTradeId)
                 .log();
 
         return riskMetricService.getAllResultsByHypotheticalTradeId(userId, hypotheticalTradeId)
@@ -73,12 +74,15 @@ public class CalculatorController {
     ) {
         log.atInfo()
                 .setMessage("API endpoint is called")
-                .addKeyValue("API endpoint", "POST /calculator?hypotheticalTradeId=")
+                .addKeyValue("API endpoint", "POST /calculator/hypothetical-trade")
                 .addKeyValue("userId", userId)
                 .addKeyValue("hypotheticalTradeId", hypotheticalTradeId)
                 .log();
 
-        kafkaProducerService.calculateRiskMetricForHypotheticalTrade(userId, hypotheticalTradeId);
+        riskMetricCalculationService.calculateHypotheticalTrade(
+                userId,
+                InputValidator.requireIdInBody(hypotheticalTradeId, "hypotheticalTradeId")
+        );
     }
 
     @POST
@@ -87,12 +91,11 @@ public class CalculatorController {
     public void calculateRiskMetricsFroScenario(@HeaderParam("X-User-Id") UUID userId, UUID scenarioId) {
         log.atInfo()
                 .setMessage("API endpoint is called")
-                .addKeyValue("API endpoint", "POST /calculator?scenarioId=")
+                .addKeyValue("API endpoint", "POST /calculator/scenario")
                 .addKeyValue("userId", userId)
                 .addKeyValue("scenarioId", scenarioId)
                 .log();
 
-        kafkaProducerService.calculateRiskMetricForScenario(userId, scenarioId);
+        riskMetricCalculationService.calculateScenario(userId, InputValidator.requireIdInBody(scenarioId, "scenarioId"));
     }
-
 }

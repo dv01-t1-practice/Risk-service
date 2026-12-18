@@ -3,7 +3,6 @@ package team.anonyms.stockcalculator.riskmetricservice.entity;
 import io.smallrye.common.constraint.NotNull;
 import jakarta.persistence.*;
 import lombok.*;
-import org.hibernate.annotations.UpdateTimestamp;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -26,7 +25,9 @@ public class RiskMetricCalculationResult {
     @NotNull
     private BigDecimal calculatedRiskMetric;
 
-    @UpdateTimestamp
+    /**
+     * Set on every calculation, even if the result is the same: e.g. a snapshot from Redis is reused
+     */
     @NotNull
     private Instant calculatedAt;
 
