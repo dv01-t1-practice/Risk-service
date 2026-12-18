@@ -6,138 +6,162 @@ import io.quarkus.test.common.http.TestHTTPResource;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.TestProfile;
 import jakarta.inject.Inject;
-import org.apache.kafka.clients.consumer.ConsumerConfig;
-import org.apache.kafka.clients.consumer.KafkaConsumer;
-import org.apache.kafka.clients.producer.KafkaProducer;
-import org.apache.kafka.clients.producer.ProducerConfig;
-import org.apache.kafka.clients.producer.ProducerRecord;
-import org.apache.kafka.common.serialization.StringDeserializer;
-import org.apache.kafka.common.serialization.StringSerializer;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.junit.jupiter.api.Test;
 import team.anonyms.stockcalculator.riskmetricservice.dto.service.kafka.ParsingResult;
-import team.anonyms.stockcalculator.riskmetricservice.entity.HypotheticalTrade;
-import team.anonyms.stockcalculator.riskmetricservice.entity.RiskMetric;
-import team.anonyms.stockcalculator.riskmetricservice.repository.HypotheticalTradeRepository;
-import team.anonyms.stockcalculator.riskmetricservice.repository.RiskMetricCalculationResultRepository;
-import team.anonyms.stockcalculator.riskmetricservice.repository.RiskMetricRepository;
+import team.anonyms.stockcalculator.riskmetricservice.support.KafkaTestClient;
 import team.anonyms.stockcalculator.riskmetricservice.support.KafkaTestProfile;
 
-import java.math.BigDecimal;
+import java.io.IOException;
+import java.io.InputStream;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
-import java.util.List;
-import java.util.Map;
+import java.time.Instant;
 import java.util.UUID;
-import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.junit.jupiter.api.Assertions.fail;
 
+/**
+ * The whole calculation through the API and Kafka, with this test as the parsing service. Redis is not available in
+ * {@link KafkaTestProfile}, so every calculation requests a snapshot.
+ */
 @QuarkusTest
 @TestProfile(KafkaTestProfile.class)
 class RiskWorkflowIntegrationTest {
+    private static final Duration WAIT = Duration.ofSeconds(30);
+
     @TestHTTPResource("/") URI baseUri;
     @ConfigProperty(name = "kafka.bootstrap.servers") String bootstrapServers;
     @Inject ObjectMapper objectMapper;
-    @Inject HypotheticalTradeRepository tradeRepository;
-    @Inject RiskMetricRepository metricRepository;
-    @Inject RiskMetricCalculationResultRepository resultRepository;
 
     private final HttpClient client = HttpClient.newHttpClient();
 
     @Test
-    void createsTradeRequestsParsingAndExposesCalculatedDv01() throws Exception {
+    void calculatesDv01OfTradeFromSnapshotSentByParsingService() throws Exception {
         UUID ownerId = UUID.randomUUID();
-        String scenarioName = "Workflow " + UUID.randomUUID();
+        UUID scenarioId = createScenario(ownerId);
+        UUID tradeId = createTrade(ownerId, scenarioId, "SU26238RMFS4", 2);
+
+        assertEquals(202, request("POST", "calculator/hypothetical-trade", ownerId, "\"" + tradeId + "\"")
+                .statusCode());
+
+        JsonNode parsingRequest = kafka().await("parsing.requests", "hypotheticalTradeId", tradeId);
+        assertEquals(scenarioId.toString(), parsingRequest.path("scenarioId").asText());
+        assertEquals("SU26238RMFS4", parsingRequest.path("isin").asText());
+        // The results are not final until the parsing service answers
+        JsonNode waiting = scenarioResult(ownerId, scenarioId);
+        assertEquals("PARSING", waiting.path("status").asText());
+        assertEquals("PARSING", waiting.path("scenarioRiskMetrics").get(0).path("calculationStatus").asText());
+
+        UUID snapshotId = UUID.randomUUID();
+        kafka().send("parsing.results", new ParsingResult(
+                scenarioId, tradeId, "SU26238RMFS4", ParsingResult.Status.SUCCESS, null, snapshot(snapshotId)));
+
+        JsonNode trade = awaitScenarioStatus(ownerId, scenarioId, "CALCULATED").path("scenarioRiskMetrics").get(0);
+        assertEquals(tradeId.toString(), trade.path("hypotheticalTradeId").asText());
+        assertEquals("CALCULATED", trade.path("calculationStatus").asText());
+        assertEquals("", trade.path("calculationError").asText(""));
+        JsonNode result = trade.path("hypotheticalTradeResults").get(0);
+        assertEquals(snapshotId.toString(), result.path("instrumentSnapshotId").asText());
+        JsonNode metric = result.path("calculatedRiskMetric");
+        assertEquals("DV01", metric.path("type").asText());
+        // 2 bonds: 1/50 of DV01 and of fair value of 100 bonds of OFZ 26238 in BondAnalyticsTest
+        assertEquals(-0.629051629668, metric.path("calculatedRiskMetric").asDouble(), 1e-6);
+        assertEquals(1_093.86, metric.path("riskMetricResultDetails").path("fairValueInRubles").asDouble(), 1e-9);
+    }
+
+    @Test
+    void marksTradeFailedWhenParsingServiceCannotFindInstrument() throws Exception {
+        UUID ownerId = UUID.randomUUID();
+        UUID scenarioId = createScenario(ownerId);
+        UUID tradeId = createTrade(ownerId, scenarioId, "RU000A1038V6", 10);
+
+        assertEquals(202, request("POST", "calculator/scenario", ownerId, "\"" + scenarioId + "\"").statusCode());
+        kafka().await("parsing.requests", "hypotheticalTradeId", tradeId);
+
+        String error = "Instrument is not found on MOEX; isin=RU000A1038V6";
+        kafka().send("parsing.results", new ParsingResult(
+                scenarioId, tradeId, "RU000A1038V6", ParsingResult.Status.FAILED, error, null));
+
+        // A failed trade is final, so the scenario is calculated
+        JsonNode trade = awaitScenarioStatus(ownerId, scenarioId, "CALCULATED").path("scenarioRiskMetrics").get(0);
+        assertEquals("FAILED", trade.path("calculationStatus").asText());
+        assertEquals(error, trade.path("calculationError").asText());
+        assertEquals(0, trade.path("hypotheticalTradeResults").size());
+    }
+
+    private UUID createScenario(UUID ownerId) throws Exception {
+        String name = "Workflow " + UUID.randomUUID();
         assertEquals(201, request("POST", "scenario", ownerId,
-                "{\"name\":\"" + scenarioName + "\",\"hypotheticalTrades\":[]}").statusCode());
+                "{\"name\":\"" + name + "\",\"hypotheticalTrades\":[]}").statusCode());
 
         JsonNode scenarios = objectMapper.readTree(request("GET", "scenario", ownerId, null).body());
         assertEquals(1, scenarios.size());
-        UUID scenarioId = UUID.fromString(scenarios.get(0).get("id").asText());
+        assertEquals(name, scenarios.get(0).path("name").asText());
+        return UUID.fromString(scenarios.get(0).path("id").asText());
+    }
 
+    private UUID createTrade(UUID ownerId, UUID scenarioId, String isin, int positionSize) throws Exception {
         assertEquals(201, request("POST", "hypothetical-trade?scenarioId=" + scenarioId, ownerId,
-                "{\"isin\":\"RU-WORKFLOW\",\"positionSize\":2,\"riskMetrics\":[\"DV01\"]}")
+                "{\"isin\":\"" + isin + "\",\"positionSize\":" + positionSize + ",\"riskMetrics\":[\"DV01\"]}")
                 .statusCode());
+
         JsonNode trades = objectMapper.readTree(request("GET",
                 "hypothetical-trade?scenarioId=" + scenarioId, ownerId, null).body());
         assertEquals(1, trades.size());
-        UUID tradeId = UUID.fromString(trades.get(0).get("id").asText());
-        assertEquals("DV01", trades.get(0).get("type").get(0).asText());
-
-        assertEquals(202, request("POST", "calculator/hypothetical-trade", ownerId,
-                "\"" + tradeId + "\"").statusCode());
-        awaitParsingRequest(scenarioId, "RU-WORKFLOW");
-
-        UUID snapshotId = UUID.randomUUID();
-        ParsingResult parsed = new ParsingResult(
-                scenarioId, "RU-WORKFLOW", "BOND", snapshotId, RiskMetric.Type.DV01,
-                new BigDecimal("1000"), new BigDecimal("100"), "RUB", BigDecimal.ONE,
-                objectMapper.readTree("{\"couponType\":\"FIXED\",\"paymentPeriod\":\"ANNUAL\","
-                        + "\"couponIncomePerPeriod\":0,\"accruedCouponIncome\":0,"
-                        + "\"modifiedDuration\":1,\"convexity\":0}")
-        );
-        try (KafkaProducer<String, String> producer = new KafkaProducer<>(Map.of(
-                ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, bootstrapServers,
-                ProducerConfig.KEY_SERIALIZER_CLASS_CONFIG, StringSerializer.class,
-                ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG, StringSerializer.class
-        ))) {
-            producer.send(new ProducerRecord<>("parsing.results", objectMapper.writeValueAsString(parsed)))
-                    .get(10, TimeUnit.SECONDS);
-        }
-
-        HypotheticalTrade storedTrade = tradeRepository.findById(tradeId);
-        List<RiskMetric> metrics = metricRepository.findAllRiskMetricsByHypotheticalTrade(storedTrade);
-        assertEquals(1, metrics.size());
-        UUID metricId = metrics.getFirst().getId();
-        long deadline = System.nanoTime() + Duration.ofSeconds(15).toNanos();
-        while (resultRepository.findById(metricId) == null && System.nanoTime() < deadline) {
-            Thread.sleep(100);
-        }
-        assertNotNull(resultRepository.findById(metricId), "Kafka result was not persisted");
-
-        HttpResponse<String> result = request("GET",
-                "calculator/result/risk-metric/hypothetical-trade/" + tradeId, ownerId, null);
-        assertEquals(200, result.statusCode());
-        JsonNode body = objectMapper.readTree(result.body());
-        assertEquals(1, body.size());
-        assertEquals(snapshotId.toString(), body.get(0).get("instrumentSnapshotId").asText());
-        JsonNode metric = body.get(0).get("calculatedRiskMetric");
-        assertEquals("DV01", metric.get("type").asText());
-        assertEquals(0, new BigDecimal("-0.2")
-                .compareTo(metric.get("calculatedRiskMetric").decimalValue()));
-        assertEquals(0, new BigDecimal("2000")
-                .compareTo(metric.get("riskMetricResultDetails").get("fairValueInRubles").decimalValue()));
+        JsonNode trade = trades.get(0);
+        assertEquals("DV01", trade.path("type").get(0).asText());
+        assertEquals("CREATED", trade.path("calculationStatus").asText());
+        return UUID.fromString(trade.path("id").asText());
     }
 
-    private void awaitParsingRequest(UUID scenarioId, String isin) throws Exception {
-        try (KafkaConsumer<String, String> consumer = new KafkaConsumer<>(Map.of(
-                ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, bootstrapServers,
-                ConsumerConfig.GROUP_ID_CONFIG, "workflow-test-" + UUID.randomUUID(),
-                ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "earliest",
-                ConsumerConfig.KEY_DESERIALIZER_CLASS_CONFIG, StringDeserializer.class,
-                ConsumerConfig.VALUE_DESERIALIZER_CLASS_CONFIG, StringDeserializer.class
-        ))) {
-            consumer.subscribe(List.of("parsing.requests"));
-            long deadline = System.nanoTime() + Duration.ofSeconds(15).toNanos();
-            while (System.nanoTime() < deadline) {
-                for (var record : consumer.poll(Duration.ofMillis(500))) {
-                    JsonNode message = objectMapper.readTree(record.value());
-                    if (scenarioId.toString().equals(message.path("scenarioId").asText())) {
-                        assertEquals(isin, message.path("isin").asText());
-                        assertEquals("DV01", message.path("riskMetrics").get(0).asText());
-                        return;
-                    }
-                }
-            }
+    private JsonNode scenarioResult(UUID ownerId, UUID scenarioId) throws Exception {
+        HttpResponse<String> response = request("GET",
+                "calculator/result/risk-metric/scenario/" + scenarioId, ownerId, null);
+        assertEquals(200, response.statusCode(), response.body());
+        return objectMapper.readTree(response.body());
+    }
+
+    /**
+     * Results are polled, as the frontend does, until the scenario has the status
+     */
+    private JsonNode awaitScenarioStatus(UUID ownerId, UUID scenarioId, String status) throws Exception {
+        long deadline = System.nanoTime() + WAIT.toNanos();
+        JsonNode result = scenarioResult(ownerId, scenarioId);
+        while (!status.equals(result.path("status").asText()) && System.nanoTime() < deadline) {
+            Thread.sleep(200);
+            result = scenarioResult(ownerId, scenarioId);
         }
-        fail("No parsing request for the scenario arrived in Kafka");
+
+        assertEquals(status, result.path("status").asText(), result.toString());
+        return result;
+    }
+
+    /**
+     * Snapshot of OFZ 26238 with MOEX data of the fixture {@code bond/SU26238RMFS4.json}
+     */
+    private ParsingResult.InstrumentSnapshot snapshot(UUID snapshotId) throws IOException {
+        try (InputStream details = getClass().getResourceAsStream("/bond/SU26238RMFS4.json")) {
+            return new ParsingResult.InstrumentSnapshot(
+                    snapshotId,
+                    "BOND",
+                    "SU26238RMFS4",
+                    "SU26238RMFS4",
+                    "TQOB",
+                    "OFZ 26238",
+                    "OFZ-PD 26238",
+                    "MOEX",
+                    Instant.now(),
+                    objectMapper.readTree(details)
+            );
+        }
+    }
+
+    private KafkaTestClient kafka() {
+        return new KafkaTestClient(bootstrapServers, objectMapper);
     }
 
     private HttpResponse<String> request(String method, String path, UUID ownerId, String json) throws Exception {

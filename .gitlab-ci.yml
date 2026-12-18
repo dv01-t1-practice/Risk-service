@@ -17,8 +17,13 @@ variables:
 test-job:
   stage: test
   image: maven:3.9-eclipse-temurin-25
+  # Integration tests start Postgres and Kafka with Testcontainers in the Docker of this service
+  services:
+    - docker:27-dind
   variables:
     MAVEN_OPTS: -Dmaven.repo.local=$CI_PROJECT_DIR/.m2/repository
+    DOCKER_HOST: tcp://docker:2375
+    DOCKER_TLS_CERTDIR: ""
   cache:
     key: maven
     paths:

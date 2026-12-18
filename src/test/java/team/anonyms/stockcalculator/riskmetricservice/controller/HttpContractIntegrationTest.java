@@ -12,19 +12,22 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import team.anonyms.stockcalculator.riskmetricservice.dto.PaginationData;
 import team.anonyms.stockcalculator.riskmetricservice.dto.service.hypotheticaltrade.HypotheticalTradeServiceDto;
+import team.anonyms.stockcalculator.riskmetricservice.dto.service.hypotheticaltrade.HypotheticalTradeToCreateServiceDto;
+import team.anonyms.stockcalculator.riskmetricservice.dto.service.hypotheticaltrade.HypotheticalTradeToUpdateServiceDto;
 import team.anonyms.stockcalculator.riskmetricservice.dto.service.riskmetric.RiskMetricServiceDto;
 import team.anonyms.stockcalculator.riskmetricservice.dto.service.scenario.ScenarioResultServiceDto;
 import team.anonyms.stockcalculator.riskmetricservice.dto.service.scenario.ScenarioServiceDto;
 import team.anonyms.stockcalculator.riskmetricservice.dto.service.scenario.ScenarioToCreateServiceDto;
 import team.anonyms.stockcalculator.riskmetricservice.dto.service.scenario.ScenarioToUpdateServiceDto;
+import team.anonyms.stockcalculator.riskmetricservice.entity.HypotheticalTrade;
 import team.anonyms.stockcalculator.riskmetricservice.entity.RiskMetric;
 import team.anonyms.stockcalculator.riskmetricservice.entity.Scenario;
 import team.anonyms.stockcalculator.riskmetricservice.exception.EntityAlreadyExistsException;
 import team.anonyms.stockcalculator.riskmetricservice.exception.IdorException;
 import team.anonyms.stockcalculator.riskmetricservice.service.HypotheticalTradeService;
+import team.anonyms.stockcalculator.riskmetricservice.service.RiskMetricCalculationService;
 import team.anonyms.stockcalculator.riskmetricservice.service.RiskMetricService;
 import team.anonyms.stockcalculator.riskmetricservice.service.ScenarioService;
-import team.anonyms.stockcalculator.riskmetricservice.service.kafka.KafkaProducerService;
 import team.anonyms.stockcalculator.riskmetricservice.support.DatabaseTestProfile;
 
 import java.net.URI;
@@ -38,10 +41,15 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+/**
+ * Binding of requests and statuses and bodies of responses; the services are mocked
+ */
 @QuarkusTest
 @TestProfile(DatabaseTestProfile.class)
 class HttpContractIntegrationTest {
@@ -50,7 +58,7 @@ class HttpContractIntegrationTest {
     @InjectMock ScenarioService scenarioService;
     @InjectMock HypotheticalTradeService tradeService;
     @InjectMock RiskMetricService riskMetricService;
-    @InjectMock KafkaProducerService kafkaProducerService;
+    @InjectMock RiskMetricCalculationService riskMetricCalculationService;
 
     private final HttpClient client = HttpClient.newHttpClient();
 
@@ -91,7 +99,7 @@ class HttpContractIntegrationTest {
         UUID scenarioId = UUID.randomUUID();
 
         assertEquals(201, request("POST", "scenario", userId,
-                "{\"name\":\"Bonds\",\"hypotheticalTrades\":[]}").statusCode());
+                "{\"name\":\" Bonds \",\"hypotheticalTrades\":[]}").statusCode());
         ArgumentCaptor<ScenarioToCreateServiceDto> created = ArgumentCaptor.forClass(ScenarioToCreateServiceDto.class);
         verify(scenarioService).createScenario(created.capture());
         assertEquals(userId, created.getValue().ownerId());
@@ -116,26 +124,40 @@ class HttpContractIntegrationTest {
         UUID scenarioId = UUID.randomUUID();
         UUID tradeId = UUID.randomUUID();
         when(tradeService.getAllHypotheticalTradesByScenarioId(userId, scenarioId))
-                .thenReturn(List.of(new HypotheticalTradeServiceDto(tradeId, "RU000A", 12,
-                        List.of(RiskMetric.Type.DV01))));
+                .thenReturn(List.of(new HypotheticalTradeServiceDto(tradeId, "RU000A1038V6", 12,
+                        List.of(RiskMetric.Type.DV01), HypotheticalTrade.CalculationStatus.FAILED,
+                        "Instrument is not found on MOEX")));
 
         HttpResponse<String> listed = request("GET", "hypothetical-trade?scenarioId=" + scenarioId, userId, null);
         assertEquals(200, listed.statusCode());
         JsonNode trade = objectMapper.readTree(listed.body()).get(0);
         assertEquals(tradeId.toString(), trade.get("id").asText());
-        assertEquals("RU000A", trade.get("isin").asText());
+        assertEquals("RU000A1038V6", trade.get("isin").asText());
         assertEquals("DV01", trade.get("type").get(0).asText());
+        assertEquals("FAILED", trade.get("calculationStatus").asText());
+        assertEquals("Instrument is not found on MOEX", trade.get("calculationError").asText());
 
         assertEquals(201, request("POST", "hypothetical-trade?scenarioId=" + scenarioId, userId,
-                "{\"isin\":\"RU000A\",\"positionSize\":12,\"riskMetrics\":[\"DV01\"]}").statusCode());
-        verify(tradeService).createHypotheticalTrade(org.mockito.ArgumentMatchers.eq(userId),
-                org.mockito.ArgumentMatchers.eq(scenarioId), any());
+                "{\"isin\":\" ru000a1038v6 \",\"positionSize\":12,\"riskMetrics\":[\"DV01\"]}").statusCode());
+        ArgumentCaptor<HypotheticalTradeToCreateServiceDto> created =
+                ArgumentCaptor.forClass(HypotheticalTradeToCreateServiceDto.class);
+        verify(tradeService).createHypotheticalTrade(eq(userId), eq(scenarioId), created.capture());
+        assertEquals(
+                new HypotheticalTradeToCreateServiceDto("RU000A1038V6", 12, List.of(RiskMetric.Type.DV01)),
+                created.getValue()
+        );
 
         assertEquals(200, request("PUT", "hypothetical-trade", userId,
                 "{\"hypotheticalTradeId\":\"" + tradeId
-                        + "\",\"isin\":\"RU000B\",\"positionSize\":15,\"riskMetrics\":[\"DV01\"]}")
+                        + "\",\"isin\":\"SU26238RMFS4\",\"positionSize\":15,\"riskMetrics\":[\"DV01\"]}")
                 .statusCode());
-        verify(tradeService).updateHypotheticalTrade(any());
+        ArgumentCaptor<HypotheticalTradeToUpdateServiceDto> updated =
+                ArgumentCaptor.forClass(HypotheticalTradeToUpdateServiceDto.class);
+        verify(tradeService).updateHypotheticalTrade(updated.capture());
+        assertEquals(userId, updated.getValue().ownerId());
+        assertEquals(tradeId, updated.getValue().hypotheticalTradeId());
+        assertEquals("SU26238RMFS4", updated.getValue().isin());
+        assertEquals(15, updated.getValue().positionSize());
 
         assertEquals(204, request("DELETE", "hypothetical-trade?hypotheticalTradeId=" + tradeId,
                 userId, null).statusCode());
@@ -168,14 +190,15 @@ class HttpContractIntegrationTest {
         UUID scenarioId = UUID.randomUUID();
         UUID tradeId = UUID.randomUUID();
         when(riskMetricService.getAllResultsByScenarioId(userId, scenarioId))
-                .thenReturn(new ScenarioResultServiceDto(scenarioId, List.of()));
+                .thenReturn(new ScenarioResultServiceDto(scenarioId, Scenario.ScenarioStatus.PARSING, List.of()));
         when(riskMetricService.getAllResultsByHypotheticalTradeId(userId, tradeId)).thenReturn(List.of());
 
         HttpResponse<String> scenarioResult = request("GET",
                 "calculator/result/risk-metric/scenario/" + scenarioId, userId, null);
         assertEquals(200, scenarioResult.statusCode());
-        assertEquals(scenarioId.toString(),
-                objectMapper.readTree(scenarioResult.body()).get("scenarioId").asText());
+        JsonNode scenarioBody = objectMapper.readTree(scenarioResult.body());
+        assertEquals(scenarioId.toString(), scenarioBody.get("scenarioId").asText());
+        assertEquals("PARSING", scenarioBody.get("status").asText());
 
         HttpResponse<String> tradeResult = request("GET",
                 "calculator/result/risk-metric/hypothetical-trade/" + tradeId, userId, null);
@@ -184,10 +207,10 @@ class HttpContractIntegrationTest {
 
         assertEquals(202, request("POST", "calculator/hypothetical-trade", userId,
                 "\"" + tradeId + "\"").statusCode());
-        verify(kafkaProducerService).calculateRiskMetricForHypotheticalTrade(userId, tradeId);
+        verify(riskMetricCalculationService).calculateHypotheticalTrade(userId, tradeId);
         assertEquals(202, request("POST", "calculator/scenario", userId,
                 "\"" + scenarioId + "\"").statusCode());
-        verify(kafkaProducerService).calculateRiskMetricForScenario(userId, scenarioId);
+        verify(riskMetricCalculationService).calculateScenario(userId, scenarioId);
     }
 
     @Test
@@ -211,6 +234,35 @@ class HttpContractIntegrationTest {
         assertError(denied, 403, "access denied");
     }
 
+    @Test
+    void invalidInputIsAnsweredWith400AndMessageForUser() throws Exception {
+        UUID userId = UUID.randomUUID();
+        UUID scenarioId = UUID.randomUUID();
+
+        HttpResponse<String> typo = request("POST", "hypothetical-trade?scenarioId=" + scenarioId, userId,
+                "{\"isin\":\"RU000A1038V7\",\"positionSize\":12,\"riskMetrics\":[\"DV01\"]}");
+        assertErrorStartsWith(typo, 400, "Check digit of the ISIN does not match its other characters");
+
+        HttpResponse<String> emptyName = request("POST", "scenario", userId, "{\"name\":\"  \"}");
+        assertError(emptyName, 400, "Name of the scenario is required");
+
+        HttpResponse<String> notUuid = request("DELETE", "scenario?scenarioId=undefined", userId, null);
+        assertErrorStartsWith(notUuid, 400, "Parameter of the request is not valid");
+
+        HttpResponse<String> unknownMetric = request("PUT", "risk-metric?hypotheticalTradeId=" + UUID.randomUUID(),
+                userId, "[\"DV02\"]");
+        assertErrorStartsWith(unknownMetric, 400, "Body of the request cannot be read");
+
+        verifyNoInteractions(scenarioService, tradeService, riskMetricService);
+    }
+
+    @Test
+    void unknownEndpointIsAnsweredWithJsonError() throws Exception {
+        HttpResponse<String> response = request("GET", "unknown", UUID.randomUUID(), null);
+
+        assertErrorStartsWith(response, 404, "Endpoint is not found");
+    }
+
     private HttpResponse<String> request(String method, String path, UUID userId, String json) throws Exception {
         HttpRequest.Builder builder = HttpRequest.newBuilder(baseUri.resolve("api/v1/" + path))
                 .header("X-User-Id", userId.toString());
@@ -223,9 +275,17 @@ class HttpContractIntegrationTest {
     }
 
     private void assertError(HttpResponse<String> response, int status, String message) throws Exception {
-        assertEquals(status, response.statusCode());
+        assertEquals(status, response.statusCode(), response.body());
         JsonNode body = objectMapper.readTree(response.body());
-        assertEquals(message, body.get("errorMessage").asText());
+        assertEquals(message, body.get("message").asText());
+        assertTrue(body.get("probableSolution").asText().length() > 0);
+    }
+
+    private void assertErrorStartsWith(HttpResponse<String> response, int status, String messageStart)
+            throws Exception {
+        assertEquals(status, response.statusCode(), response.body());
+        JsonNode body = objectMapper.readTree(response.body());
+        assertTrue(body.get("message").asText().startsWith(messageStart), response.body());
         assertTrue(body.get("probableSolution").asText().length() > 0);
     }
 }

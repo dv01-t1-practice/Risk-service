@@ -3,17 +3,19 @@ package team.anonyms.stockcalculator.riskmetricservice.controller;
 import io.quarkus.test.InjectMock;
 import io.quarkus.test.component.QuarkusComponentTest;
 import jakarta.inject.Inject;
-import org.junit.jupiter.api.Test;
 import jakarta.persistence.EntityNotFoundException;
+import org.junit.jupiter.api.Test;
 import team.anonyms.stockcalculator.riskmetricservice.dto.controller.hypotheticaltrade.HypotheticalTradeResultControllerDto;
 import team.anonyms.stockcalculator.riskmetricservice.dto.controller.scenario.ScenarioResultControllerDto;
 import team.anonyms.stockcalculator.riskmetricservice.dto.service.hypotheticaltrade.HypotheticalTradeResultServiceDto;
 import team.anonyms.stockcalculator.riskmetricservice.dto.service.scenario.ScenarioResultServiceDto;
+import team.anonyms.stockcalculator.riskmetricservice.entity.Scenario;
 import team.anonyms.stockcalculator.riskmetricservice.exception.IdorException;
+import team.anonyms.stockcalculator.riskmetricservice.exception.InvalidInputException;
 import team.anonyms.stockcalculator.riskmetricservice.mapper.HypotheticalTradeMapper;
 import team.anonyms.stockcalculator.riskmetricservice.mapper.ScenarioMapper;
+import team.anonyms.stockcalculator.riskmetricservice.service.RiskMetricCalculationService;
 import team.anonyms.stockcalculator.riskmetricservice.service.RiskMetricService;
-import team.anonyms.stockcalculator.riskmetricservice.service.kafka.KafkaProducerService;
 
 import java.time.Instant;
 import java.util.List;
@@ -29,12 +31,11 @@ import static org.mockito.Mockito.when;
 
 @QuarkusComponentTest
 class CalculatorControllerTest {
-
     @InjectMock
     RiskMetricService riskMetricService;
 
     @InjectMock
-    KafkaProducerService kafkaProducerService;
+    RiskMetricCalculationService riskMetricCalculationService;
 
     @InjectMock
     HypotheticalTradeMapper hypotheticalTradeMapper;
@@ -49,8 +50,10 @@ class CalculatorControllerTest {
     void returnsScenarioResult() {
         UUID userId = UUID.randomUUID();
         UUID scenarioId = UUID.randomUUID();
-        ScenarioResultServiceDto serviceResult = new ScenarioResultServiceDto(scenarioId, List.of());
-        ScenarioResultControllerDto controllerResult = new ScenarioResultControllerDto(scenarioId, List.of());
+        ScenarioResultServiceDto serviceResult =
+                new ScenarioResultServiceDto(scenarioId, Scenario.ScenarioStatus.PARSING, List.of());
+        ScenarioResultControllerDto controllerResult =
+                new ScenarioResultControllerDto(scenarioId, Scenario.ScenarioStatus.PARSING, List.of());
         when(riskMetricService.getAllResultsByScenarioId(userId, scenarioId)).thenReturn(serviceResult);
         when(scenarioMapper.scenarioResultServiceToControllerDto(serviceResult)).thenReturn(controllerResult);
 
@@ -101,7 +104,7 @@ class CalculatorControllerTest {
 
         calculatorController.calculateRiskMetricsForHypotheticalTrade(userId, tradeId);
 
-        verify(kafkaProducerService).calculateRiskMetricForHypotheticalTrade(userId, tradeId);
+        verify(riskMetricCalculationService).calculateHypotheticalTrade(userId, tradeId);
     }
 
     @Test
@@ -111,7 +114,27 @@ class CalculatorControllerTest {
 
         calculatorController.calculateRiskMetricsFroScenario(userId, scenarioId);
 
-        verify(kafkaProducerService).calculateRiskMetricForScenario(userId, scenarioId);
+        verify(riskMetricCalculationService).calculateScenario(userId, scenarioId);
+    }
+
+    @Test
+    void rejectsCalculationWithoutIdInBody() {
+        UUID userId = UUID.randomUUID();
+
+        InvalidInputException tradeFailure = assertThrows(InvalidInputException.class,
+                () -> calculatorController.calculateRiskMetricsForHypotheticalTrade(userId, null));
+        InvalidInputException scenarioFailure = assertThrows(InvalidInputException.class,
+                () -> calculatorController.calculateRiskMetricsFroScenario(userId, null));
+
+        assertEquals(
+                "Body must be hypotheticalTradeId as a JSON string, e.g. \"3fa85f64-5717-4562-b3fc-2c963f66afa6\"",
+                tradeFailure.getMessage()
+        );
+        assertEquals(
+                "Body must be scenarioId as a JSON string, e.g. \"3fa85f64-5717-4562-b3fc-2c963f66afa6\"",
+                scenarioFailure.getMessage()
+        );
+        verifyNoInteractions(riskMetricCalculationService);
     }
 
     @Test
@@ -143,7 +166,7 @@ class CalculatorControllerTest {
         UUID userId = UUID.randomUUID();
         UUID tradeId = UUID.randomUUID();
         EntityNotFoundException failure = new EntityNotFoundException("trade not found");
-        doThrow(failure).when(kafkaProducerService).calculateRiskMetricForHypotheticalTrade(userId, tradeId);
+        doThrow(failure).when(riskMetricCalculationService).calculateHypotheticalTrade(userId, tradeId);
 
         assertSame(failure, assertThrows(EntityNotFoundException.class,
                 () -> calculatorController.calculateRiskMetricsForHypotheticalTrade(userId, tradeId)));
@@ -154,10 +177,9 @@ class CalculatorControllerTest {
         UUID userId = UUID.randomUUID();
         UUID scenarioId = UUID.randomUUID();
         IdorException failure = new IdorException("forbidden");
-        doThrow(failure).when(kafkaProducerService).calculateRiskMetricForScenario(userId, scenarioId);
+        doThrow(failure).when(riskMetricCalculationService).calculateScenario(userId, scenarioId);
 
         assertSame(failure, assertThrows(IdorException.class,
                 () -> calculatorController.calculateRiskMetricsFroScenario(userId, scenarioId)));
     }
-
 }

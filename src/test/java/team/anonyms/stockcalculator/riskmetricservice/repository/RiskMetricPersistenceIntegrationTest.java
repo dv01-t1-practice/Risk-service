@@ -16,6 +16,7 @@ import team.anonyms.stockcalculator.riskmetricservice.support.DatabaseTestProfil
 
 import java.math.BigDecimal;
 import java.sql.SQLException;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -28,6 +29,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @QuarkusTest
 @TestProfile(DatabaseTestProfile.class)
 class RiskMetricPersistenceIntegrationTest {
+    private static final Instant CALCULATED_AT = Instant.parse("2026-12-07T12:00:00Z");
+
     @Inject RiskMetricRepository riskMetricRepository;
     @Inject RiskMetricCalculationResultRepository resultRepository;
     @Inject Dv01CalculationResultRepository dv01Repository;
@@ -88,7 +91,7 @@ class RiskMetricPersistenceIntegrationTest {
 
     @Test
     @TestTransaction
-    void deletesSelectedMetricsAndKeepsOthers() {
+    void deletesSelectedMetricsWithTheirResultsAndKeepsOthers() {
         Scenario scenario = persistScenario();
         RiskMetric first = metric(persistTrade(scenario, "FIRST"));
         RiskMetric second = metric(persistTrade(scenario, "SECOND"));
@@ -96,14 +99,53 @@ class RiskMetricPersistenceIntegrationTest {
         riskMetricRepository.persistAndFlush(first);
         riskMetricRepository.persistAndFlush(second);
         riskMetricRepository.persistAndFlush(kept);
+        persistResult(first);
+        persistResult(kept);
+        entityManager.flush();
+        entityManager.clear();
 
-        riskMetricRepository.delete(List.of(first, second));
+        // As the services do: the metrics are read, their results are not
+        riskMetricRepository.deleteWithResults(List.of(
+                riskMetricRepository.findById(first.getId()),
+                riskMetricRepository.findById(second.getId())
+        ));
         entityManager.flush();
         entityManager.clear();
 
         assertNull(riskMetricRepository.findById(first.getId()));
+        assertNull(resultRepository.findById(first.getId()));
+        assertNull(dv01Repository.findById(first.getId()));
         assertNull(riskMetricRepository.findById(second.getId()));
         assertNotNull(riskMetricRepository.findById(kept.getId()));
+        assertNotNull(resultRepository.findById(kept.getId()));
+        assertNotNull(dv01Repository.findById(kept.getId()));
+    }
+
+    @Test
+    @TestTransaction
+    void deletesAllMetricsOfTradeWithTheirResults() {
+        Scenario scenario = persistScenario();
+        HypotheticalTrade deleted = persistTrade(scenario, "DELETED");
+        HypotheticalTrade kept = persistTrade(scenario, "KEPT");
+        RiskMetric deletedMetric = riskMetricRepository.persist(List.of(RiskMetric.Type.DV01), deleted).getFirst();
+        RiskMetric keptMetric = riskMetricRepository.persist(List.of(RiskMetric.Type.DV01), kept).getFirst();
+        entityManager.flush();
+        persistResult(deletedMetric);
+        persistResult(keptMetric);
+        entityManager.flush();
+        entityManager.clear();
+
+        riskMetricRepository.deleteAllByHypotheticalTrade(tradeRepository.findById(deleted.getId()));
+        // The trade can be deleted after its metrics: nothing references it any more
+        tradeRepository.deleteById(deleted.getId());
+        entityManager.flush();
+        entityManager.clear();
+
+        assertNull(resultRepository.findById(deletedMetric.getId()));
+        assertNull(riskMetricRepository.findById(deletedMetric.getId()));
+        assertNull(tradeRepository.findById(deleted.getId()));
+        assertEquals(List.of(keptMetric.getId()), idsFor(kept.getId()));
+        assertNotNull(resultRepository.findById(keptMetric.getId()));
     }
 
     @Test
@@ -116,6 +158,7 @@ class RiskMetricPersistenceIntegrationTest {
                 .riskMetric(metric)
                 .instrumentSnapshotId(snapshotId)
                 .calculatedRiskMetric(new BigDecimal("12.34"))
+                .calculatedAt(CALCULATED_AT)
                 .build();
         resultRepository.persist(result);
         dv01Repository.persist(Dv01CalculationResult.builder()
@@ -174,6 +217,25 @@ class RiskMetricPersistenceIntegrationTest {
                 .build();
         tradeRepository.persistAndFlush(trade);
         return trade;
+    }
+
+    /**
+     * Saves a DV01 result of the metric, which has to be persisted already
+     */
+    private void persistResult(RiskMetric metric) {
+        RiskMetricCalculationResult result = RiskMetricCalculationResult.builder()
+                .riskMetric(metric)
+                .instrumentSnapshotId(UUID.randomUUID())
+                .calculatedRiskMetric(new BigDecimal("-0.63"))
+                .calculatedAt(CALCULATED_AT)
+                .build();
+        resultRepository.persist(result);
+        dv01Repository.persist(Dv01CalculationResult.builder()
+                .riskMetricCalculationResult(result)
+                .fairValueInRubles(new BigDecimal("1093.86"))
+                .appliedConvexity(new BigDecimal("58.34"))
+                .appliedModifiedDuration(new BigDecimal("5.75"))
+                .build());
     }
 
     private List<UUID> idsFor(UUID tradeId) {
