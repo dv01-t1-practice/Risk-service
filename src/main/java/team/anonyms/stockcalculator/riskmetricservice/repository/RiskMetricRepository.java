@@ -14,9 +14,33 @@ public class RiskMetricRepository implements PanacheRepositoryBase<RiskMetric, U
         return find("hypotheticalTrade", hypotheticalTrade).list();
     }
 
-    public void delete(List<RiskMetric> riskMetricsToDelete) {
-        // TODO: fix N+1 problem
+    /**
+     * Deletes the risk metrics with their calculation results, which reference them
+     */
+    public void deleteWithResults(List<RiskMetric> riskMetricsToDelete) {
+        if (riskMetricsToDelete.isEmpty()) {
+            return;
+        }
+
+        List<UUID> ids = riskMetricsToDelete.stream().map(RiskMetric::getId).toList();
+
+        // Results are deleted at once, so they are gone before the risk metrics are deleted on flush
+        getEntityManager()
+                .createQuery("delete from Dv01CalculationResult r where r.riskMetricCalculationResultId in :ids")
+                .setParameter("ids", ids)
+                .executeUpdate();
+        getEntityManager()
+                .createQuery("delete from RiskMetricCalculationResult r where r.riskMetricId in :ids")
+                .setParameter("ids", ids)
+                .executeUpdate();
+
+        // Removed through the persistence context, which holds them: a bulk delete would leave them there, referencing
+        // a hypothetical trade deleted later in the transaction
         riskMetricsToDelete.forEach(this::delete);
+    }
+
+    public void deleteAllByHypotheticalTrade(HypotheticalTrade hypotheticalTrade) {
+        deleteWithResults(findAllRiskMetricsByHypotheticalTrade(hypotheticalTrade));
     }
 
     public List<RiskMetric> persist(

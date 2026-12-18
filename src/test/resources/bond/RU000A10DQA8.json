@@ -1,0 +1,158 @@
+{
+  "tradeDate": "2026-11-16",
+  "settleDate": "2026-11-17",
+  "maturityDate": "2033-06-01",
+  "offerDate": null,
+  "faceCurrency": {
+    "currency": "CNY",
+    "rateToRub": 12.402,
+    "currencySnapshotId": null,
+    "source": "MOEX_INDICATIVE_RATE",
+    "relevantAt": null
+  },
+  "settlementCurrency": {
+    "currency": "RUB",
+    "rateToRub": 1,
+    "currencySnapshotId": null,
+    "source": null,
+    "relevantAt": null
+  },
+  "faceValue": 10000,
+  "initialFaceValue": null,
+  "lotSize": 1,
+  "cleanPrice": 97.375,
+  "priceSource": "MARKETDATA_YIELDS_PRICE",
+  "accruedInterest": 3778.827065,
+  "effectiveYield": 7.6554,
+  "durationDays": 1890,
+  "yieldDate": "2033-06-01",
+  "yieldDateType": "MATDATE",
+  "couponType": "FIXED",
+  "couponFrequency": 2,
+  "couponPeriodDays": 182,
+  "couponValue": 349.04,
+  "couponPercent": 7.0,
+  "nextCouponDate": "2026-12-09",
+  "cashFlows": [
+    {
+      "type": "COUPON",
+      "paymentDate": "2026-12-09",
+      "startDate": "2026-06-10",
+      "faceValue": 10000,
+      "amount": 349.04,
+      "ratePercent": 7.0
+    },
+    {
+      "type": "COUPON",
+      "paymentDate": "2027-06-09",
+      "startDate": "2026-12-09",
+      "faceValue": 10000,
+      "amount": 349.04,
+      "ratePercent": 7.0
+    },
+    {
+      "type": "COUPON",
+      "paymentDate": "2027-12-08",
+      "startDate": "2027-06-09",
+      "faceValue": 10000,
+      "amount": 349.04,
+      "ratePercent": 7.0
+    },
+    {
+      "type": "COUPON",
+      "paymentDate": "2028-06-07",
+      "startDate": "2027-12-08",
+      "faceValue": 10000,
+      "amount": 349.04,
+      "ratePercent": 7.0
+    },
+    {
+      "type": "COUPON",
+      "paymentDate": "2028-12-06",
+      "startDate": "2028-06-07",
+      "faceValue": 10000,
+      "amount": 349.04,
+      "ratePercent": 7.0
+    },
+    {
+      "type": "COUPON",
+      "paymentDate": "2029-06-06",
+      "startDate": "2028-12-06",
+      "faceValue": 10000,
+      "amount": 349.04,
+      "ratePercent": 7.0
+    },
+    {
+      "type": "COUPON",
+      "paymentDate": "2029-12-05",
+      "startDate": "2029-06-06",
+      "faceValue": 10000,
+      "amount": 349.04,
+      "ratePercent": 7.0
+    },
+    {
+      "type": "COUPON",
+      "paymentDate": "2030-06-05",
+      "startDate": "2029-12-05",
+      "faceValue": 10000,
+      "amount": 349.04,
+      "ratePercent": 7.0
+    },
+    {
+      "type": "COUPON",
+      "paymentDate": "2030-12-04",
+      "startDate": "2030-06-05",
+      "faceValue": 10000,
+      "amount": 349.04,
+      "ratePercent": 7.0
+    },
+    {
+      "type": "COUPON",
+      "paymentDate": "2031-06-04",
+      "startDate": "2030-12-04",
+      "faceValue": 10000,
+      "amount": 349.04,
+      "ratePercent": 7.0
+    },
+    {
+      "type": "COUPON",
+      "paymentDate": "2031-12-03",
+      "startDate": "2031-06-04",
+      "faceValue": 10000,
+      "amount": 349.04,
+      "ratePercent": 7.0
+    },
+    {
+      "type": "COUPON",
+      "paymentDate": "2032-06-02",
+      "startDate": "2031-12-03",
+      "faceValue": 10000,
+      "amount": 349.04,
+      "ratePercent": 7.0
+    },
+    {
+      "type": "COUPON",
+      "paymentDate": "2032-12-01",
+      "startDate": "2032-06-02",
+      "faceValue": 10000,
+      "amount": 349.04,
+      "ratePercent": 7.0
+    },
+    {
+      "type": "COUPON",
+      "paymentDate": "2033-06-01",
+      "startDate": "2032-12-01",
+      "faceValue": 10000,
+      "amount": 349.04,
+      "ratePercent": 7.0
+    },
+    {
+      "type": "AMORTIZATION",
+      "paymentDate": "2033-06-01",
+      "startDate": null,
+      "faceValue": 10000,
+      "amount": 10000,
+      "ratePercent": 100
+    }
+  ]
+}

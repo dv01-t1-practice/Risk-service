@@ -1,0 +1,286 @@
+{
+  "tradeDate": "2026-11-16",
+  "settleDate": "2026-11-17",
+  "maturityDate": "2041-05-15",
+  "offerDate": null,
+  "faceCurrency": {
+    "currency": "RUB",
+    "rateToRub": 1,
+    "currencySnapshotId": null,
+    "source": null,
+    "relevantAt": null
+  },
+  "settlementCurrency": {
+    "currency": "RUB",
+    "rateToRub": 1,
+    "currencySnapshotId": null,
+    "source": null,
+    "relevantAt": null
+  },
+  "faceValue": 1000,
+  "initialFaceValue": null,
+  "lotSize": 1,
+  "cleanPrice": 51.445,
+  "priceSource": "MARKETDATA_YIELDS_PRICE",
+  "accruedInterest": 32.48,
+  "effectiveYield": 16.2808,
+  "durationDays": 2442,
+  "yieldDate": "2041-05-15",
+  "yieldDateType": "MATDATE",
+  "couponType": "FIXED",
+  "couponFrequency": 2,
+  "couponPeriodDays": 182,
+  "couponValue": 35.4,
+  "couponPercent": 7.1,
+  "nextCouponDate": "2026-12-02",
+  "cashFlows": [
+    {
+      "type": "COUPON",
+      "paymentDate": "2026-12-02",
+      "startDate": "2026-06-03",
+      "faceValue": 1000,
+      "amount": 35.4,
+      "ratePercent": 7.1
+    },
+    {
+      "type": "COUPON",
+      "paymentDate": "2027-06-02",
+      "startDate": "2026-12-02",
+      "faceValue": 1000,
+      "amount": 35.4,
+      "ratePercent": 7.1
+    },
+    {
+      "type": "COUPON",
+      "paymentDate": "2027-12-01",
+      "startDate": "2027-06-02",
+      "faceValue": 1000,
+      "amount": 35.4,
+      "ratePercent": 7.1
+    },
+    {
+      "type": "COUPON",
+      "paymentDate": "2028-05-31",
+      "startDate": "2027-12-01",
+      "faceValue": 1000,
+      "amount": 35.4,
+      "ratePercent": 7.1
+    },
+    {
+      "type": "COUPON",
+      "paymentDate": "2028-11-29",
+      "startDate": "2028-05-31",
+      "faceValue": 1000,
+      "amount": 35.4,
+      "ratePercent": 7.1
+    },
+    {
+      "type": "COUPON",
+      "paymentDate": "2029-05-30",
+      "startDate": "2028-11-29",
+      "faceValue": 1000,
+      "amount": 35.4,
+      "ratePercent": 7.1
+    },
+    {
+      "type": "COUPON",
+      "paymentDate": "2029-11-28",
+      "startDate": "2029-05-30",
+      "faceValue": 1000,
+      "amount": 35.4,
+      "ratePercent": 7.1
+    },
+    {
+      "type": "COUPON",
+      "paymentDate": "2030-05-29",
+      "startDate": "2029-11-28",
+      "faceValue": 1000,
+      "amount": 35.4,
+      "ratePercent": 7.1
+    },
+    {
+      "type": "COUPON",
+      "paymentDate": "2030-11-27",
+      "startDate": "2030-05-29",
+      "faceValue": 1000,
+      "amount": 35.4,
+      "ratePercent": 7.1
+    },
+    {
+      "type": "COUPON",
+      "paymentDate": "2031-05-28",
+      "startDate": "2030-11-27",
+      "faceValue": 1000,
+      "amount": 35.4,
+      "ratePercent": 7.1
+    },
+    {
+      "type": "COUPON",
+      "paymentDate": "2031-11-26",
+      "startDate": "2031-05-28",
+      "faceValue": 1000,
+      "amount": 35.4,
+      "ratePercent": 7.1
+    },
+    {
+      "type": "COUPON",
+      "paymentDate": "2032-05-26",
+      "startDate": "2031-11-26",
+      "faceValue": 1000,
+      "amount": 35.4,
+      "ratePercent": 7.1
+    },
+    {
+      "type": "COUPON",
+      "paymentDate": "2032-11-24",
+      "startDate": "2032-05-26",
+      "faceValue": 1000,
+      "amount": 35.4,
+      "ratePercent": 7.1
+    },
+    {
+      "type": "COUPON",
+      "paymentDate": "2033-05-25",
+      "startDate": "2032-11-24",
+      "faceValue": 1000,
+      "amount": 35.4,
+      "ratePercent": 7.1
+    },
+    {
+      "type": "COUPON",
+      "paymentDate": "2033-11-23",
+      "startDate": "2033-05-25",
+      "faceValue": 1000,
+      "amount": 35.4,
+      "ratePercent": 7.1
+    },
+    {
+      "type": "COUPON",
+      "paymentDate": "2034-05-24",
+      "startDate": "2033-11-23",
+      "faceValue": 1000,
+      "amount": 35.4,
+      "ratePercent": 7.1
+    },
+    {
+      "type": "COUPON",
+      "paymentDate": "2034-11-22",
+      "startDate": "2034-05-24",
+      "faceValue": 1000,
+      "amount": 35.4,
+      "ratePercent": 7.1
+    },
+    {
+      "type": "COUPON",
+      "paymentDate": "2035-05-23",
+      "startDate": "2034-11-22",
+      "faceValue": 1000,
+      "amount": 35.4,
+      "ratePercent": 7.1
+    },
+    {
+      "type": "COUPON",
+      "paymentDate": "2035-11-21",
+      "startDate": "2035-05-23",
+      "faceValue": 1000,
+      "amount": 35.4,
+      "ratePercent": 7.1
+    },
+    {
+      "type": "COUPON",
+      "paymentDate": "2036-05-21",
+      "startDate": "2035-11-21",
+      "faceValue": 1000,
+      "amount": 35.4,
+      "ratePercent": 7.1
+    },
+    {
+      "type": "COUPON",
+      "paymentDate": "2036-11-19",
+      "startDate": "2036-05-21",
+      "faceValue": 1000,
+      "amount": 35.4,
+      "ratePercent": 7.1
+    },
+    {
+      "type": "COUPON",
+      "paymentDate": "2037-05-20",
+      "startDate": "2036-11-19",
+      "faceValue": 1000,
+      "amount": 35.4,
+      "ratePercent": 7.1
+    },
+    {
+      "type": "COUPON",
+      "paymentDate": "2037-11-18",
+      "startDate": "2037-05-20",
+      "faceValue": 1000,
+      "amount": 35.4,
+      "ratePercent": 7.1
+    },
+    {
+      "type": "COUPON",
+      "paymentDate": "2038-05-19",
+      "startDate": "2037-11-18",
+      "faceValue": 1000,
+      "amount": 35.4,
+      "ratePercent": 7.1
+    },
+    {
+      "type": "COUPON",
+      "paymentDate": "2038-11-17",
+      "startDate": "2038-05-19",
+      "faceValue": 1000,
+      "amount": 35.4,
+      "ratePercent": 7.1
+    },
+    {
+      "type": "COUPON",
+      "paymentDate": "2039-05-18",
+      "startDate": "2038-11-17",
+      "faceValue": 1000,
+      "amount": 35.4,
+      "ratePercent": 7.1
+    },
+    {
+      "type": "COUPON",
+      "paymentDate": "2039-11-16",
+      "startDate": "2039-05-18",
+      "faceValue": 1000,
+      "amount": 35.4,
+      "ratePercent": 7.1
+    },
+    {
+      "type": "COUPON",
+      "paymentDate": "2040-05-16",
+      "startDate": "2039-11-16",
+      "faceValue": 1000,
+      "amount": 35.4,
+      "ratePercent": 7.1
+    },
+    {
+      "type": "COUPON",
+      "paymentDate": "2040-11-14",
+      "startDate": "2040-05-16",
+      "faceValue": 1000,
+      "amount": 35.4,
+      "ratePercent": 7.1
+    },
+    {
+      "type": "COUPON",
+      "paymentDate": "2041-05-15",
+      "startDate": "2040-11-14",
+      "faceValue": 1000,
+      "amount": 35.4,
+      "ratePercent": 7.1
+    },
+    {
+      "type": "AMORTIZATION",
+      "paymentDate": "2041-05-15",
+      "startDate": null,
+      "faceValue": 1000,
+      "amount": 1000,
+      "ratePercent": 100
+    }
+  ]
+}

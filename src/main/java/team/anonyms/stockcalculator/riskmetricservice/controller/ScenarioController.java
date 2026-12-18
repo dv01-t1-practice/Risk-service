@@ -5,12 +5,12 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jboss.resteasy.reactive.ResponseStatus;
 import org.jboss.resteasy.reactive.RestQuery;
-import team.anonyms.stockcalculator.riskmetricservice.dto.PaginationData;
 import team.anonyms.stockcalculator.riskmetricservice.dto.controller.scenario.ScenarioControllerDto;
 import team.anonyms.stockcalculator.riskmetricservice.dto.controller.scenario.ScenarioToCreateControllerDto;
 import team.anonyms.stockcalculator.riskmetricservice.dto.controller.scenario.ScenarioToUpdateControllerDto;
 import team.anonyms.stockcalculator.riskmetricservice.mapper.ScenarioMapper;
 import team.anonyms.stockcalculator.riskmetricservice.service.ScenarioService;
+import team.anonyms.stockcalculator.riskmetricservice.validation.InputValidator;
 
 import java.util.List;
 import java.util.UUID;
@@ -37,7 +37,7 @@ public class ScenarioController {
                 .addKeyValue("size", size)
                 .log();
 
-        return scenarioService.getPaginatedScenarios(userId, new PaginationData(page, size))
+        return scenarioService.getPaginatedScenarios(userId, InputValidator.pagination(page, size))
                 .stream().map(scenarioMapper::scenarioServiceToControllerDto).toList();
     }
 
@@ -51,7 +51,9 @@ public class ScenarioController {
                 .addKeyValue("scenarioToCreate", dto)
                 .log();
 
-        scenarioService.createScenario(scenarioMapper.scenarioToCreateControllerToServiceDto(userId, dto));
+        scenarioService.createScenario(
+                scenarioMapper.scenarioToCreateControllerToServiceDto(userId, InputValidator.scenarioToCreate(dto))
+        );
     }
 
     @PUT
@@ -64,7 +66,9 @@ public class ScenarioController {
                 .addKeyValue("scenarioToUpdate", dto)
                 .log();
 
-        scenarioService.updateScenario(scenarioMapper.scenarioToUpdateControllerToServiceDto(userId, dto));
+        scenarioService.updateScenario(
+                scenarioMapper.scenarioToUpdateControllerToServiceDto(userId, InputValidator.scenarioToUpdate(dto))
+        );
     }
 
     @DELETE
@@ -77,6 +81,6 @@ public class ScenarioController {
                 .addKeyValue("scenarioId", scenarioId)
                 .log();
 
-        scenarioService.deleteScenario(userId, scenarioId);
+        scenarioService.deleteScenario(userId, InputValidator.requireQueryId(scenarioId, "scenarioId"));
     }
 }
