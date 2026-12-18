@@ -72,7 +72,9 @@ DV01 = FV × (−D_mod × 0,0001 + ½ × C × 0,0001²), где FV — спра�
 mvn test
 ```
 
-Тестам не нужны Docker и сеть.
+Нужен запущенный Docker: интеграционные тесты (`*IntegrationTest`) поднимают PostgreSQL и Kafka через
+Testcontainers. Redis тестам не нужен: без него снимки не кэшируются и запрашиваются снова. В CI Docker даёт сервис
+`docker:27-dind` задачи тестов.
 
 ## CI/CD
 
