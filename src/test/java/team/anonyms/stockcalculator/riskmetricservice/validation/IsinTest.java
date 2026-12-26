@@ -37,6 +37,13 @@ class IsinTest {
     }
 
     @Test
+    void exactQuoteLimitIsNotTruncated() {
+        String input = "X".repeat(40);
+        assertEquals("ISIN must have 12 characters, but has 40; isin=" + input, Isin.findProblem(input).orElseThrow());
+        assertTrue(Isin.findProblem(input + "Y").orElseThrow().endsWith(input + "..."));
+    }
+
+    @Test
     void longInputIsCutInMessage() {
         String problem = Isin.findProblem("A".repeat(1000)).orElseThrow();
 

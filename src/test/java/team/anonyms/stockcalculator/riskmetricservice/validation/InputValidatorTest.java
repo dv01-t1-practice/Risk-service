@@ -136,7 +136,37 @@ class InputValidatorTest {
     }
 
     @Test
+    void acceptsMaximumLengthAfterTrimmingAndPreservesUpdateIds() {
+        UUID id = UUID.randomUUID();
+        String name = "x".repeat(InputValidator.MAX_SCENARIO_NAME_LENGTH);
+        var scenario = new ScenarioToUpdateControllerDto(id, " " + name + " ");
+        var trade = new HypotheticalTradeToUpdateControllerDto(id, " ru000a1038v6 ", Integer.MAX_VALUE, DV01);
+
+        assertEquals(new ScenarioToUpdateControllerDto(id, name), InputValidator.scenarioToUpdate(scenario));
+        assertEquals(new HypotheticalTradeToUpdateControllerDto(id, "RU000A1038V6", Integer.MAX_VALUE, DV01),
+                InputValidator.tradeToUpdate(trade));
+        assertEquals(id, InputValidator.requireIdInBody(id, "scenarioId"));
+        assertEquals(DV01, InputValidator.riskMetricsToUpdate(List.of(RiskMetric.Type.DV01, RiskMetric.Type.DV01)));
+    }
+
+    @Test
+    void validatesEveryNestedTradeAndPreservesOrder() {
+        var first = new HypotheticalTradeToCreateControllerDto(" ru000a1038v6 ", 1, null);
+        var second = new HypotheticalTradeToCreateControllerDto("RU000A1038V6", 2, DV01);
+        var input = new ScenarioToCreateControllerDto("Bonds", List.of(first, second));
+
+        assertEquals(List.of(new HypotheticalTradeToCreateControllerDto("RU000A1038V6", 1, List.of()), second),
+                InputValidator.scenarioToCreate(input).hypotheticalTrades());
+        var invalid = new ScenarioToCreateControllerDto("Bonds", Arrays.asList(first, null));
+        var error = assertThrows(InvalidInputException.class, () -> InputValidator.scenarioToCreate(invalid));
+        assertEquals("Hypothetical trade #2 is empty", error.getMessage());
+    }
+
+    @Test
     void pageIsChecked() {
+        assertEquals(new PaginationData(0, 1), InputValidator.pagination(0, 1));
+        int maxSize = InputValidator.MAX_PAGE_SIZE;
+        assertEquals(new PaginationData(1, maxSize), InputValidator.pagination(1, maxSize));
         assertEquals(new PaginationData(0, 20), InputValidator.pagination(0, 20));
         assertThrows(InvalidInputException.class, () -> InputValidator.pagination(-1, 20));
         assertThrows(InvalidInputException.class, () -> InputValidator.pagination(0, 0));
