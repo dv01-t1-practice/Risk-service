@@ -1,6 +1,7 @@
 package team.anonyms.stockcalculator.riskmetricservice.service.calculator;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.Test;
 import team.anonyms.stockcalculator.riskmetricservice.dto.service.instrumentdetails.BondDetails;
 
@@ -115,6 +116,129 @@ class BondAnalyticsTest {
         );
 
         assertThrows(IllegalArgumentException.class, () -> BondAnalytics.calculate(withoutRate, 1));
+    }
+
+    @Test
+    void emptyScheduleUsesPublishedDurationAndSinglePaymentConvexity() {
+        BondDetails input = copy(bond(List.of(), null, null), BigDecimal.ZERO, 365, null);
+        BondRiskFigures result = BondAnalytics.calculate(input, 1);
+
+        assertClose(990, result.fairValueInRubles(), 1e-9);
+        assertClose(1, result.modifiedDuration(), 1e-9);
+        assertClose(2, result.convexity(), 1e-9);
+        assertClose(-0.0989901, result.dv01(), 1e-6);
+    }
+
+    @Test
+    void singlePaymentConvexityDiscountsBothYearsAtThePublishedYield() {
+        BondDetails input = copy(bond(List.of(), null, null), BigDecimal.valueOf(25), 730, null);
+        BondRiskFigures result = BondAnalytics.calculate(input, 1);
+
+        assertClose(1.6, result.modifiedDuration(), 1e-9);
+        assertClose(3.84, result.convexity(), 1e-9);
+        assertClose(-0.158381, result.dv01(), 1e-6);
+    }
+
+    @Test
+    void offerAfterMaturityCannotExtendThePaymentSchedule() {
+        LocalDate maturity = SETTLE_DATE.plusDays(365);
+        BondDetails input = bond(List.of(
+                cashFlow("AMORTIZATION", maturity, "1000", null),
+                cashFlow("OFFER", maturity.plusDays(30), null, "105")
+        ), maturity.plusDays(5), null);
+
+        assertEquals(List.of(new BondAnalytics.Flow(365, 1000)), BondAnalytics.projectCashFlows(input, 0.1));
+    }
+
+    @Test
+    void zeroDurationIsReconstructedFromOnlyFuturePayments() {
+        BondDetails input = bond(List.of(
+                cashFlow("COUPON", SETTLE_DATE.minusDays(1), "50", null),
+                cashFlow("COUPON", SETTLE_DATE, "50", null),
+                cashFlow("COUPON", null, "50", null),
+                cashFlow("AMORTIZATION", SETTLE_DATE.plusDays(365), null, "100")
+        ), null, null);
+
+        assertEquals(List.of(new BondAnalytics.Flow(365, 1000)), BondAnalytics.projectCashFlows(input, 0.0));
+        assertClose(365, BondAnalytics.calculate(copy(input, BigDecimal.ZERO, 0, null), 1)
+                .macaulayDurationDays(), 1e-9);
+    }
+
+    @Test
+    void negativeHundredPercentYieldAndMissingCashFlowsAreRejected() {
+        BondDetails empty = bond(List.of(), null, null);
+        var error = assertThrowsExactly(IllegalArgumentException.class,
+                () -> BondAnalytics.calculate(copy(empty, BigDecimal.valueOf(-100), 365, null), 1));
+        assertTrue(error.getMessage().contains("Yield must be greater than -100%"));
+        assertThrows(IllegalArgumentException.class, () -> BondAnalytics.solveYield(List.of(), 100));
+        assertThrows(IllegalArgumentException.class, () -> BondAnalytics.macaulayDurationDays(List.of(), 0));
+        assertThrows(IllegalArgumentException.class,
+                () -> BondAnalytics.convexity(List.of(new BondAnalytics.Flow(365, 0)), 0));
+    }
+
+    @Test
+    void yieldSolverAcceptsBothEndpointsAndRejectsPricesOutsideTheInterval() {
+        var flows = List.of(new BondAnalytics.Flow(365, 101));
+        double upperPrice = BondAnalytics.presentValue(flows, -0.99);
+        double lowerPrice = BondAnalytics.presentValue(flows, 100);
+
+        assertEquals(-0.99, BondAnalytics.solveYield(flows, upperPrice), 1e-10);
+        assertEquals(100, BondAnalytics.solveYield(flows, lowerPrice), 1e-10);
+        assertThrows(IllegalArgumentException.class, () -> BondAnalytics.solveYield(flows, upperPrice + 1));
+        assertThrows(IllegalArgumentException.class, () -> BondAnalytics.solveYield(flows, lowerPrice / 2));
+    }
+
+    @Test
+    void offerRedeemsOnlyRemainingPrincipalAndIgnoresLaterCoupons() {
+        LocalDate offer = SETTLE_DATE.plusDays(90);
+        BondDetails input = bond(List.of(
+                cashFlow("AMORTIZATION", SETTLE_DATE.plusDays(30), "200", null),
+                cashFlow("OFFER", offer, null, "105"),
+                cashFlow("OFFER", offer.plusDays(1), null, "120"),
+                cashFlow("AMORTIZATION", offer.plusDays(30), null, "80"),
+                cashFlow("COUPON", offer.plusDays(60), "50", "15")
+        ), offer, null);
+
+        assertEquals(List.of(new BondAnalytics.Flow(30, 200), new BondAnalytics.Flow(90, 840)),
+                BondAnalytics.projectCashFlows(input, 0.15));
+    }
+
+    @Test
+    void uncertainCouponsUseKnownRateOrYieldAndActualPeriod() {
+        var unknown = cashFlow("COUPON", SETTLE_DATE.plusDays(91), null, null);
+        var fallback = BondAnalytics.projectCashFlows(bond(List.of(unknown), null, BigDecimal.ZERO), 0.1);
+        assertEquals(100 * 91 / 365.0, fallback.getFirst().amount(), 1e-10);
+
+        var previous = cashFlow("COUPON", SETTLE_DATE.plusDays(10), "3", "12");
+        BondDetails input = bond(List.of(previous, unknown), null, BigDecimal.valueOf(8));
+        assertEquals(120 * 91 / 365.0, BondAnalytics.projectCashFlows(input, 0.1).getLast().amount(), 1e-10);
+
+        ObjectNode details = OBJECT_MAPPER.valueToTree(input);
+        details.remove("couponPeriodDays");
+        var inferred = OBJECT_MAPPER.convertValue(details, BondDetails.class);
+        assertEquals(120 * 81 / 365.0, BondAnalytics.projectCashFlows(inferred, 0.1).getLast().amount(), 1e-10);
+    }
+
+    @Test
+    void rejectsIncompleteSnapshotBeforeCalculation() {
+        for (String field : List.of("settleDate", "faceValue", "cleanPrice", "faceCurrency", "settlementCurrency")) {
+            ObjectNode json = OBJECT_MAPPER.valueToTree(fixture("SU26238RMFS4"));
+            json.remove(field);
+            BondDetails input = OBJECT_MAPPER.convertValue(json, BondDetails.class);
+            IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
+                    () -> BondAnalytics.calculate(input, 1));
+            assertTrue(error.getMessage().contains(field));
+        }
+    }
+
+    @Test
+    void zeroAndNegativeExchangeRatesAreInvalid() {
+        for (int rate : List.of(0, -1)) {
+            ObjectNode json = OBJECT_MAPPER.valueToTree(fixture("SU26238RMFS4"));
+            ((ObjectNode) json.get("faceCurrency")).put("rateToRub", rate);
+            var input = OBJECT_MAPPER.convertValue(json, BondDetails.class);
+            assertThrows(IllegalArgumentException.class, () -> BondAnalytics.calculate(input, 1));
+        }
     }
 
     private static BondDetails bond(List<BondDetails.CashFlow> cashFlows, LocalDate yieldDate, BigDecimal couponPercent) {
