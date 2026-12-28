@@ -39,6 +39,7 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -261,6 +262,45 @@ class HttpContractIntegrationTest {
         HttpResponse<String> response = request("GET", "unknown", UUID.randomUUID(), null);
 
         assertErrorStartsWith(response, 404, "Endpoint is not found");
+    }
+
+    @Test
+    void rejectsUnsupportedMethodBeforeCallingServices() throws Exception {
+        var response = request("PATCH", "scenario", UUID.randomUUID(), null);
+
+        assertErrorStartsWith(response, 405, "Method is not allowed");
+        verifyNoInteractions(scenarioService);
+    }
+
+    @Test
+    void rejectsIncompatibleJsonHeaders() throws Exception {
+        var endpoint = baseUri.resolve("api/v1/scenario");
+        String userId = UUID.randomUUID().toString();
+        var post = HttpRequest.newBuilder(endpoint).header("X-User-Id", userId)
+                .header("Content-Type", "text/plain").POST(HttpRequest.BodyPublishers.ofString("{}")).build();
+        var get = HttpRequest.newBuilder(endpoint).header("X-User-Id", userId)
+                .header("Accept", "text/plain").GET().build();
+
+        assertErrorStartsWith(client.send(post, HttpResponse.BodyHandlers.ofString()), 415,
+                "Content-Type of the request is not supported");
+        assertErrorStartsWith(client.send(get, HttpResponse.BodyHandlers.ofString()), 406,
+                "Response can be sent only as JSON");
+        verifyNoInteractions(scenarioService);
+    }
+
+    @Test
+    void unexpectedFailuresExposeOnlyAnErrorId() throws Exception {
+        UUID userId = UUID.randomUUID();
+        when(scenarioService.getPaginatedScenarios(userId, new PaginationData(0, 5)))
+                .thenThrow(new IllegalStateException("Internal database details"));
+
+        var response = request("GET", "scenario", userId, null);
+
+        String prefix = "Internal error of the risk service; errorId=";
+        assertErrorStartsWith(response, 500, prefix);
+        String message = objectMapper.readTree(response.body()).get("message").asText();
+        assertEquals(prefix + UUID.fromString(message.substring(prefix.length())), message);
+        assertFalse(response.body().contains("Internal database details"));
     }
 
     private HttpResponse<String> request(String method, String path, UUID userId, String json) throws Exception {
